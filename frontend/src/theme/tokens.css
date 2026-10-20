@@ -1,0 +1,47 @@
+/* "Dark Modern" theme — the single source of truth for colors and fonts.
+   Components reference these variables; nothing else should hardcode a hex value.
+   Chart.js can't read CSS directly, so RouteDetailChart pulls them via theme/cssVar.js. */
+:root {
+  /* surfaces */
+  --color-page-bg: #3E4650;
+  --color-card-bg: #474F5B;
+  --color-card-border: #586676;
+  --color-header-border: #4D5863;
+  --color-input-bg: #414A56;
+  --color-input-border: #627284;
+
+  /* text */
+  --color-text-primary: #E6EDF5;
+  --color-text-secondary: #B9C2CC;
+
+  /* accent: buttons, live-data chart line, predicted-point guide line, prediction number */
+  --color-accent: #4C9EFF;
+  --color-accent-text: #061423;
+  --color-accent-soft: rgba(76, 158, 255, 0.14);
+
+  /* chart series */
+  --color-chart-historical: #2DD4BF;
+  --color-chart-predicted-marker: #FFB454;
+  --color-chart-grid: #586676;
+
+  /* badges */
+  --color-confidence-bg: #4A3B21;
+  --color-confidence-text: #FFC67E;
+  --color-traffic-bg: #1F4433;
+  --color-traffic-text: #5EE99A;
+  --color-event-icon-bg: #3F586C;
+
+  /* links */
+  --color-link: #7DD3FC;
+  --color-link-hover: #BAE6FD;
+
+  /* status (not in the design brief; picked to stay legible on the dark cards) */
+  --color-danger: #FF8A8A;
+  --color-warning: #FFB454;
+
+  /* type */
+  --font-heading: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+
+  color-scheme: dark;
+}

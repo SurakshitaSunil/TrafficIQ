@@ -1,0 +1,107 @@
+{
+  "_comment": "Edit this with YOUR actual routes before running the scraper. Use addresses or 'lat,lng' pairs — both work as Google Maps waypoints. Keep 5-10 routes to start.",
+  "routes": [
+    {
+      "name": "silk_board_to_ecity",
+      "origin": "Silk Board Junction, Bengaluru",
+      "destination": "Electronic City, Bengaluru",
+      "keywords": ["silk board", "electronic city", "electronics city", "hosur road"]
+    },
+    {
+      "name": "kr_puram_banaswadi_corridor",
+      "origin": "KR Puram, Bengaluru",
+      "destination": "Banaswadi, Bengaluru",
+      "keywords": ["kr puram", "k r puram", "banaswadi"]
+    },
+    {
+      "name": "hal_airport_road_corridor",
+      "origin": "Marathahalli, Bengaluru",
+      "destination": "Murugeshpalya, Bengaluru",
+      "keywords": ["marathahalli", "murugeshpalya"]
+    },
+    {
+      "name": "hebbal_airport_road_corridor",
+      "origin": "Hebbal Flyover, Bengaluru",
+      "destination": "Kempegowda International Airport, Bengaluru",
+      "keywords": ["hebbal", "kempegowda airport", "bengaluru airport", "airport road"]
+    },
+    {
+      "name": "palace_grounds_corridor",
+      "origin": "Mekhri Circle, Bengaluru",
+      "destination": "Cantonment Railway Station, Bengaluru",
+      "keywords": ["mekhri circle", "cantonment station", "cantonment railway station"]
+    },
+    {
+      "name": "vidhana_soudha_corridor",
+      "origin": "Race Course Road, Bengaluru",
+      "destination": "Cubbon Park, Bengaluru",
+      "keywords": ["race course road", "cubbon park", "vidhana soudha"]
+    },
+    {
+      "name": "freedom_park_corridor",
+      "origin": "Kalasipalya, Bengaluru",
+      "destination": "Town Hall, Bengaluru",
+      "keywords": ["kalasipalya", "town hall", "freedom park"]
+    },
+    {
+      "name": "chinnaswamy_stadium_corridor",
+      "origin": "MG Road, Bengaluru",
+      "destination": "Cubbon Road, Bengaluru",
+      "keywords": ["mg road", "cubbon road", "chinnaswamy stadium"]
+    },
+    {
+      "name": "kanteerava_stadium_corridor",
+      "origin": "Double Road, Bengaluru",
+      "destination": "Sree Kanteerava Stadium, Bengaluru",
+      "keywords": ["double road", "kanteerava stadium"]
+    },
+    {
+      "name": "biec_exhibition_corridor",
+      "origin": "Yeshwanthpur, Bengaluru",
+      "destination": "Bangalore International Exhibition Centre, Tumkur Road, Bengaluru",
+      "keywords": ["yeshwanthpur", "biec", "bangalore international exhibition centre", "tumkur road"]
+    },
+    {
+      "name": "phoenix_marketcity_whitefield_corridor",
+      "origin": "Whitefield Main Road, Bengaluru",
+      "destination": "Phoenix Marketcity, Mahadevapura, Bengaluru",
+      "keywords": ["whitefield", "phoenix marketcity", "mahadevapura"]
+    },
+    {
+      "name": "phoenix_mall_of_asia_corridor",
+      "origin": "Hebbal Flyover, Bengaluru",
+      "destination": "Phoenix Mall of Asia, Ballari Road, Bengaluru",
+      "keywords": ["hebbal", "phoenix mall of asia", "ballari road"]
+    },
+    {
+      "name": "iskcon_janmashtami_corridor",
+      "origin": "Mahalakshmi Layout, Bengaluru",
+      "destination": "ISKCON Temple, Rajajinagar, Bengaluru",
+      "keywords": ["mahalakshmi layout", "iskcon", "rajajinagar"]
+    },
+    {
+      "name": "ganesha_immersion_ulsoor_corridor",
+      "origin": "Tannery Road, Bengaluru",
+      "destination": "Halasuru Lake, Bengaluru",
+      "keywords": ["tannery road", "halasuru lake", "halasuru", "ulsoor"]
+    },
+    {
+      "name": "nice_road_mysore_exit",
+      "origin": "Kengeri, Bengaluru",
+      "destination": "Bidadi, Bengaluru",
+      "keywords": ["kengeri", "bidadi", "nice road", "mysore road"]
+    }
+  ],
+  "poll_interval_minutes": 20,
+  "reddit_subreddits": ["bangalore"],
+  "rss_feeds": [
+    "https://prod-qt-images.s3.amazonaws.com/production/deccanherald/feed.xml",
+    "https://www.thehindu.com/news/national/karnataka/feeder/default.rss",
+    "https://www.reddit.com/r/bangalore/.rss",
+    "https://www.reddit.com/r/bangalore/search.rss?q=traffic&restrict_sr=on&sort=new"
+  ],
+  "social_poll_interval_minutes": 60,
+  "btp_advisory_url": "https://bangaloretrafficpolice.gov.in/anouncement.html",
+  "twitter_accounts": ["blrcitytraffic", "GBA_office", "bbmpcomm", "bbmpswmsplcomm"],
+  "twitter_poll_interval_minutes": 240
+}

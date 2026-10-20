@@ -1,0 +1,31 @@
+# Pinned to match the Tools & Technologies slide — keep Colab and your laptop in sync
+python-dotenv==1.0.1        # loads .env — whose X_AUTH_TOKEN / X_CT0 (X session cookies, for
+                             # scraping/twitter_fetcher.py) are the one real secret in this project
+
+# Scraping
+playwright==1.47.0
+beautifulsoup4==4.12.3
+requests==2.32.3
+feedparser==6.0.14          # RSS parsing
+
+# ML — Machine Learning (prediction model, Model A)
+torch==2.13.0
+pandas==3.0.5
+numpy==2.5.2
+scikit-learn==1.9.0
+joblib==1.6.0                # arrives transitively via scikit-learn, pinned explicitly now that
+                              # baseline_tfidf_lr.py/fusion_service.py call it directly to persist/load the classifier
+
+# NLP / Small Language Model (event detection, Model B)
+transformers==4.46.0
+accelerate==1.1.0
+peft==0.13.2                # LoRA / efficient fine-tuning
+
+# Backend
+# SQLite is part of the Python standard library (sqlite3) — no separate package needed
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+pydantic==2.13.5             # arrives transitively via fastapi, pinned explicitly to match
+
+# Utilities
+tqdm==4.66.5
