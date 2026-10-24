@@ -243,14 +243,14 @@ def build_split_samples(args, speeds, observed, timestamps, dist, targets, rng):
 class Batcher:
     """Gathers (X, Y) batches straight from the speed matrix on the training device."""
 
-    def __init__(self, speeds_norm: torch.Tensor, history: int, horizon: int):
+    def __init__(self, speeds_norm: torch.Tensor, history: int, horizon: int, steps_per_day: int = STEPS_PER_DAY):
         dev = speeds_norm.device
         self.s = speeds_norm
         half = history // 2
         recent = torch.arange(-history + 1, 1, device=dev)
         centred = torch.arange(-half, history - half, device=dev)
         self.offsets = torch.stack(
-            [recent] + [centred - k * STEPS_PER_DAY for k in DAY_OFFSETS]
+            [recent] + [centred - k * steps_per_day for k in DAY_OFFSETS]
         )  # [4, L]
         self.future = torch.arange(1, horizon + 1, device=dev)
 

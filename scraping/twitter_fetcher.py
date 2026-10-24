@@ -130,6 +130,12 @@ def check_logged_in(page, handle: str) -> None:
     contain "Log in" somewhere never trips it."""
     if "/login" in page.url or "/i/flow/" in page.url:
         raise CookieExpiredError(f"redirected to {page.url} — X session cookie has expired or is invalid")
+    if "/account/access" in page.url:
+        # Cookies still accepted, but X has locked the account behind a verification challenge
+        raise CookieExpiredError(
+            f"redirected to {page.url} — X has locked this account; log into it in a normal "
+            f"browser, clear the verification challenge, then copy fresh auth_token / ct0 into {ENV_PATH}."
+        )
     body = page.inner_text("body")
     if any(marker in body for marker in LOGIN_WALL_MARKERS):
         raise CookieExpiredError(
@@ -202,6 +208,7 @@ def run() -> None:
     cookies = load_session_cookies()  # raises CookieExpiredError if .env isn't filled in
 
     conn = init_db()
+    succeeded = 0
     print(f"[{datetime.now().isoformat(timespec='seconds')}] fetching {len(accounts)} X account(s)...")
     try:
         with sync_playwright() as p:
@@ -215,6 +222,7 @@ def run() -> None:
                         items = fetch_account(page, handle)
                         inserted = save_items(conn, handle, items)
                         print(f"  OK  @{handle:<25} {len(items)} fetched, {inserted} new")
+                        succeeded += 1
                     except CookieExpiredError:
                         raise  # every remaining account would hit the same wall — stop the run
                     except Exception as e:
@@ -225,6 +233,9 @@ def run() -> None:
                 browser.close()
     finally:
         conn.close()
+    if succeeded == 0:
+        # The per-account lines above are lost under pythonw; raising puts this in collection.log
+        raise RuntimeError(f"all {len(accounts)} X accounts failed — no posts fetched this run")
     print("done.\n")
 
 

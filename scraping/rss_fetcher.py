@@ -12,6 +12,7 @@ Usage:
 import json
 import sqlite3
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -31,6 +32,7 @@ DELAY_BETWEEN_FEEDS_SEC = 3  # general courtesy gap between any two feed request
 # two reddit.com-hosted feeds (.rss and search.rss) still tripped HTTP 429 on every run, so
 # consecutive requests to the *same host* get a much longer gap instead.
 SAME_HOST_DELAY_SEC = 65
+FETCH_TIMEOUT_SEC = 30  # per socket operation (connect / each read)
 
 
 def load_config() -> dict:
@@ -62,7 +64,13 @@ def init_db() -> sqlite3.Connection:
 
 
 def fetch_feed(feed_url: str) -> list[dict]:
-    parsed = feedparser.parse(feed_url)
+    # Download ourselves: feedparser.parse(url) has no network timeout, and one stalled
+    # socket hung this job (and so the whole single-threaded scheduler) for 8 h on 2026-10-24.
+    req = urllib.request.Request(feed_url, headers={"User-Agent": feedparser.USER_AGENT})
+    with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT_SEC) as resp:
+        body = resp.read()
+        content_type = resp.headers.get("Content-Type", "")
+    parsed = feedparser.parse(body, response_headers={"content-type": content_type})
     if parsed.bozo and not parsed.entries:
         raise ValueError(f"could not parse feed ({parsed.bozo_exception})")
 
