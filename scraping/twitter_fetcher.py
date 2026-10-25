@@ -110,7 +110,7 @@ def init_db() -> sqlite3.Connection:
 
 
 def load_session_cookies() -> list[dict]:
-    load_dotenv(ENV_PATH)
+    load_dotenv(ENV_PATH, override=True)  # re-read every run: refreshed cookies apply without restarting the scheduler
     auth_token = os.getenv("X_AUTH_TOKEN", "").strip()
     ct0 = os.getenv("X_CT0", "").strip()
     if not auth_token or not ct0:
