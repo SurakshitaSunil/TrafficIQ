@@ -1,10 +1,3 @@
-import { useEffect, useState } from "react";
-import { getRoutePrediction } from "../api/client.js";
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 const BUCKET_LABELS = {
   day_type_and_hour: "same day-type & hour",
   hour_only: "same hour, any day-type",
@@ -18,29 +11,19 @@ const CONFIDENCE_LABELS = {
   "n/a": "No events",
 };
 
+const CONGESTION_LABELS = {
+  low: "Low congestion",
+  moderate: "Moderate congestion",
+  high: "High congestion",
+};
+
 // "n/a" isn't a safe CSS class-name suffix — map to a plain token for styling only;
 // CONFIDENCE_LABELS above still carries the real display text.
 const CONFIDENCE_CLASS = { low: "low", medium: "medium", high: "high", "n/a": "na" };
 
-export default function RoutePrediction({ routeName }) {
-  const [date, setDate] = useState(todayIso());
-  const [hour, setHour] = useState(new Date().getHours());
-  const [prediction, setPrediction] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!routeName) return;
-    let cancelled = false;
-    setPrediction(null);
-    setError(null);
-    getRoutePrediction(routeName, date, hour)
-      .then((res) => !cancelled && setPrediction(res))
-      .catch((err) => !cancelled && setError(err.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [routeName, date, hour]);
-
+// date/hour and the fetched prediction live in DashboardPage, so RouteNavigation's map
+// colour always matches the numbers shown here.
+export default function RoutePrediction({ routeName, date, hour, onDateChange, onHourChange, prediction, error }) {
   if (!routeName) return null;
 
   return (
@@ -51,11 +34,11 @@ export default function RoutePrediction({ routeName }) {
       <div className="route-prediction__controls">
         <label className="field">
           Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
         </label>
         <label className="field">
           Hour
-          <select value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+          <select value={hour} onChange={(e) => onHourChange(Number(e.target.value))}>
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>
                 {String(h).padStart(2, "0")}:00
@@ -102,12 +85,14 @@ export default function RoutePrediction({ routeName }) {
           </p>
 
           {prediction.alternate_suggestion && (
+            // same congestion_level as the map's line colour (backend guarantees the
+            // suggested hour's level is strictly lower than the requested one)
             <p className="route-prediction__suggestion">
-              Congestion expected to be high — consider leaving around{" "}
+              {CONGESTION_LABELS[prediction.congestion_level]} expected — consider leaving around{" "}
               {String(prediction.alternate_suggestion.hour).padStart(2, "0")}:00 instead (
-              {prediction.alternate_suggestion.predicted_speed_kmh} km/h vs{" "}
-              {prediction.adjusted_speed_kmh ?? prediction.predicted_speed_kmh} km/h, +
-              {prediction.alternate_suggestion.improvement_pct}%)
+              {CONGESTION_LABELS[prediction.alternate_suggestion.congestion_level].toLowerCase()},{" "}
+              {prediction.alternate_suggestion.predicted_duration_minutes} min vs{" "}
+              {prediction.adjusted_duration_minutes ?? prediction.predicted_duration_minutes} min)
             </p>
           )}
 

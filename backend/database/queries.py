@@ -35,6 +35,21 @@ def route_history(
     ).fetchall()
 
 
+def route_durations_sorted(conn: sqlite3.Connection, route_name: str) -> list[int]:
+    rows = conn.execute(
+        """
+        SELECT duration_minutes
+        FROM route_observations
+        WHERE route_name = ?
+          AND status = 'ok'
+          AND duration_minutes > 0
+        ORDER BY duration_minutes ASC
+        """,
+        (route_name,),
+    ).fetchall()
+    return [row[0] for row in rows]
+
+
 def recent_events(conn: sqlite3.Connection, limit: int, offset: int) -> list[sqlite3.Row]:
     return conn.execute(
         """

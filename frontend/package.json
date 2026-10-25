@@ -9,10 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
     "chart.js": "4.5.1",
-    "react-chartjs-2": "^5.2.0"
+    "leaflet": "1.9.4",
+    "react": "19.2.8",
+    "react-chartjs-2": "^5.2.0",
+    "react-dom": "19.2.8",
+    "react-leaflet": "5.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -39,6 +39,15 @@
   --color-danger: #FF8A8A;
   --color-warning: #FFB454;
 
+  /* route map (RouteNavigation): line colour = TrafficIQ's own predicted congestion.
+     Drawn over standard OpenStreetMap tiles; the white casing keeps them readable over its
+     own orange/yellow road colours. */
+  --color-congestion-low: #16A34A;
+  --color-congestion-moderate: #F59E0B;
+  --color-congestion-high: #DC2626;
+  --color-congestion-unknown: #64748B;
+  --color-route-casing: #FFFFFF;
+
   /* type */
   --font-heading: "Space Grotesk", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", system-ui, sans-serif;

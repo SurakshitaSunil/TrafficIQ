@@ -53,7 +53,11 @@ class MatchedEvent(BaseModel):
 class AlternateSuggestion(BaseModel):
     hour: int
     predicted_speed_kmh: float
+    predicted_duration_minutes: float
     improvement_pct: float
+    # same free-flow-ratio scale as PredictionResponse.congestion_level, always lower than it
+    congestion_ratio: float
+    congestion_level: str
 
 
 class NearbyEventItem(BaseModel):
@@ -94,8 +98,14 @@ class PredictionResponse(BaseModel):
     confidence: str = "n/a"
     explanation: str = ""
     matched_events: list[MatchedEvent] = []
-    # Alternate time-slot suggestion (Model A buckets only, see prediction_service.py)
+    # Alternate time-slot suggestion (Model A buckets only, see prediction_service.py) —
+    # offered only when congestion_level is moderate/high, for an hour with a lower level
     alternate_suggestion: AlternateSuggestion | None = None
+    # Congestion of the event-adjusted prediction vs the route's free-flow time — drives the
+    # green/amber/red route colour on the map (see prediction_service._congestion)
+    free_flow_minutes: float | None = None
+    congestion_ratio: float | None = None
+    congestion_level: str = "unknown"  # "low" | "moderate" | "high" | "unknown"
 
 
 class StatusResponse(BaseModel):

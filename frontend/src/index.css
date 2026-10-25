@@ -12,8 +12,27 @@ a { color: var(--color-link); text-decoration: none; }
 a:hover { color: var(--color-link-hover); text-decoration: underline; }
 
 .dashboard { padding: 1.5rem; max-width: 1400px; margin: 0 auto; }
-.dashboard__body { margin-top: 1.5rem; }
+.dashboard__body { margin-top: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .dashboard__left { display: flex; flex-direction: column; gap: 1.5rem; }
+.dashboard__right { position: sticky; top: 1.5rem; } /* map stays beside the chart while the left column scrolls */
+@media (max-width: 1000px) {
+  .dashboard__body { grid-template-columns: minmax(0, 1fr); }
+  .dashboard__right { position: static; }
+}
+
+.route-navigation__map { height: 420px; border-radius: 8px; overflow: hidden; border: 1px solid var(--color-card-border); }
+.route-navigation__badge--low { background: var(--color-congestion-low); color: var(--color-route-casing); }
+.route-navigation__badge--moderate { background: var(--color-congestion-moderate); color: var(--color-accent-text); }
+.route-navigation__badge--high { background: var(--color-congestion-high); color: var(--color-route-casing); }
+.route-navigation__badge--unknown { background: var(--color-input-bg); color: var(--color-text-secondary); }
+.route-navigation__meta { font-size: 0.85rem; color: var(--color-text-secondary); margin: 0.75rem 0 0.5rem; }
+.route-navigation__error { color: var(--color-danger); font-size: 0.9rem; }
+.route-navigation__legend { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; margin: 0; font-size: 0.8rem; color: var(--color-text-secondary); }
+.route-navigation__legend li { display: flex; align-items: center; gap: 0.4rem; }
+.route-navigation__swatch { display: inline-block; width: 22px; height: 5px; border-radius: 3px; }
+.route-navigation__swatch--low { background: var(--color-congestion-low); }
+.route-navigation__swatch--moderate { background: var(--color-congestion-moderate); }
+.route-navigation__swatch--high { background: var(--color-congestion-high); }
 
 .app-header { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1rem; border-bottom: 1px solid var(--color-header-border); }
 .app-header__logo { width: 40px; height: 40px; }
@@ -27,8 +46,8 @@ a:hover { color: var(--color-link-hover); text-decoration: underline; }
 .badge--traffic-relevant { background: var(--color-traffic-bg); color: var(--color-traffic-text); margin-left: 0.5rem; font-size: 0.7rem; padding: 0.1rem 0.5rem; }
 
 .panel { background: var(--color-card-bg); border: 1px solid var(--color-card-border); border-radius: 10px; padding: 1rem 1.25rem; }
-.panel__header { display: flex; justify-content: space-between; align-items: center; }
-.panel h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+.panel__header { display: flex; flex-wrap: wrap; gap: 0 0.75rem; justify-content: space-between; align-items: center; }
+.panel h2 { margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; } /* route names are long unbroken snake_case */
 
 /* form controls */
 .field { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.8rem; color: var(--color-text-secondary); }

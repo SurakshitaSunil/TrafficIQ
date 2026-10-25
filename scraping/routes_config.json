@@ -5,91 +5,121 @@
       "name": "silk_board_to_ecity",
       "origin": "Silk Board Junction, Bengaluru",
       "destination": "Electronic City, Bengaluru",
-      "keywords": ["silk board", "electronic city", "electronics city", "hosur road"]
+      "keywords": ["silk board", "electronic city", "electronics city", "hosur road"],
+      "origin_latlng": [12.915979, 77.623947],
+      "destination_latlng": [12.84876, 77.648253]
     },
     {
       "name": "kr_puram_banaswadi_corridor",
       "origin": "KR Puram, Bengaluru",
       "destination": "Banaswadi, Bengaluru",
-      "keywords": ["kr puram", "k r puram", "banaswadi"]
+      "keywords": ["kr puram", "k r puram", "banaswadi"],
+      "origin_latlng": [13.007516, 77.695935],
+      "destination_latlng": [13.014162, 77.651854]
     },
     {
       "name": "hal_airport_road_corridor",
       "origin": "Marathahalli, Bengaluru",
       "destination": "Murugeshpalya, Bengaluru",
-      "keywords": ["marathahalli", "murugeshpalya"]
+      "keywords": ["marathahalli", "murugeshpalya"],
+      "origin_latlng": [12.955257, 77.698416],
+      "destination_latlng": [12.958941, 77.655592]
     },
     {
       "name": "hebbal_airport_road_corridor",
       "origin": "Hebbal Flyover, Bengaluru",
       "destination": "Kempegowda International Airport, Bengaluru",
-      "keywords": ["hebbal", "kempegowda airport", "bengaluru airport", "airport road"]
+      "keywords": ["hebbal", "kempegowda airport", "bengaluru airport", "airport road"],
+      "origin_latlng": [13.040858, 77.5898],
+      "destination_latlng": [13.197605, 77.707486]
     },
     {
       "name": "palace_grounds_corridor",
       "origin": "Mekhri Circle, Bengaluru",
       "destination": "Cantonment Railway Station, Bengaluru",
-      "keywords": ["mekhri circle", "cantonment station", "cantonment railway station"]
+      "keywords": ["mekhri circle", "cantonment station", "cantonment railway station"],
+      "origin_latlng": [13.019809, 77.583755],
+      "destination_latlng": [12.993477, 77.597223]
     },
     {
       "name": "vidhana_soudha_corridor",
       "origin": "Race Course Road, Bengaluru",
       "destination": "Cubbon Park, Bengaluru",
-      "keywords": ["race course road", "cubbon park", "vidhana soudha"]
+      "keywords": ["race course road", "cubbon park", "vidhana soudha"],
+      "origin_latlng": [12.98438, 77.582559],
+      "destination_latlng": [12.977209, 77.590002]
     },
     {
       "name": "freedom_park_corridor",
       "origin": "Kalasipalya, Bengaluru",
       "destination": "Town Hall, Bengaluru",
-      "keywords": ["kalasipalya", "town hall", "freedom park"]
+      "keywords": ["kalasipalya", "town hall", "freedom park"],
+      "origin_latlng": [12.958455, 77.580824],
+      "destination_latlng": [12.9639, 77.584268]
     },
     {
       "name": "chinnaswamy_stadium_corridor",
       "origin": "MG Road, Bengaluru",
       "destination": "Cubbon Road, Bengaluru",
-      "keywords": ["mg road", "cubbon road", "chinnaswamy stadium"]
+      "keywords": ["mg road", "cubbon road", "chinnaswamy stadium"],
+      "origin_latlng": [12.975526, 77.60679],
+      "destination_latlng": [12.977431, 77.608229]
     },
     {
       "name": "kanteerava_stadium_corridor",
       "origin": "Double Road, Bengaluru",
       "destination": "Sree Kanteerava Stadium, Bengaluru",
-      "keywords": ["double road", "kanteerava stadium"]
+      "keywords": ["double road", "kanteerava stadium"],
+      "origin_latlng": [12.960128, 77.593846],
+      "destination_latlng": [12.96935, 77.592661]
     },
     {
       "name": "biec_exhibition_corridor",
       "origin": "Yeshwanthpur, Bengaluru",
       "destination": "Bangalore International Exhibition Centre, Tumkur Road, Bengaluru",
-      "keywords": ["yeshwanthpur", "biec", "bangalore international exhibition centre", "tumkur road"]
+      "keywords": ["yeshwanthpur", "biec", "bangalore international exhibition centre", "tumkur road"],
+      "origin_latlng": [13.017694, 77.555501],
+      "destination_latlng": [13.057318, 77.473549]
     },
     {
       "name": "phoenix_marketcity_whitefield_corridor",
       "origin": "Whitefield Main Road, Bengaluru",
       "destination": "Phoenix Marketcity, Mahadevapura, Bengaluru",
-      "keywords": ["whitefield", "phoenix marketcity", "mahadevapura"]
+      "keywords": ["whitefield", "phoenix marketcity", "mahadevapura"],
+      "origin_latlng": [12.981859, 77.752035],
+      "destination_latlng": [12.997726, 77.696647]
     },
     {
       "name": "phoenix_mall_of_asia_corridor",
       "origin": "Hebbal Flyover, Bengaluru",
       "destination": "Phoenix Mall of Asia, Ballari Road, Bengaluru",
-      "keywords": ["hebbal", "phoenix mall of asia", "ballari road"]
+      "keywords": ["hebbal", "phoenix mall of asia", "ballari road"],
+      "origin_latlng": [13.040858, 77.5898],
+      "destination_latlng": [13.070939, 77.590303]
     },
     {
       "name": "iskcon_janmashtami_corridor",
       "origin": "Mahalakshmi Layout, Bengaluru",
       "destination": "ISKCON Temple, Rajajinagar, Bengaluru",
-      "keywords": ["mahalakshmi layout", "iskcon", "rajajinagar"]
+      "keywords": ["mahalakshmi layout", "iskcon", "rajajinagar"],
+      "origin_latlng": [13.011315, 77.544697],
+      "destination_latlng": [13.011897, 77.551535]
     },
     {
       "name": "ganesha_immersion_ulsoor_corridor",
       "origin": "Tannery Road, Bengaluru",
       "destination": "Halasuru Lake, Bengaluru",
-      "keywords": ["tannery road", "halasuru lake", "halasuru", "ulsoor"]
+      "keywords": ["tannery road", "halasuru lake", "halasuru", "ulsoor"],
+      "origin_latlng": [13.007688, 77.6128],
+      "destination_latlng": [12.982389, 77.619167]
     },
     {
       "name": "nice_road_mysore_exit",
       "origin": "Kengeri, Bengaluru",
       "destination": "Bidadi, Bengaluru",
-      "keywords": ["kengeri", "bidadi", "nice road", "mysore road"]
+      "keywords": ["kengeri", "bidadi", "nice road", "mysore road"],
+      "origin_latlng": [12.917657, 77.483757],
+      "destination_latlng": [12.798851, 77.386995]
     }
   ],
   "poll_interval_minutes": 20,
