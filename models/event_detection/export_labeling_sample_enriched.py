@@ -20,6 +20,8 @@ Usage:
     python models/event_detection/export_labeling_sample_enriched.py --sample-size 200 \
         --output data/labeled/traffic_relevance_enriched_candidates_2.csv
     python models/event_detection/export_labeling_sample_enriched.py --force
+    # batch 5: every keyword-matching X post, topped up with randomly drawn other rows
+    python models/event_detection/export_labeling_sample_enriched.py --sample-size 250         --include-all-source twitter --exclude-csv data/labeled/traffic_relevance_merged.csv         --output data/labeled/traffic_relevance_enriched_candidates_5.csv
 """
 
 import argparse
@@ -96,6 +98,13 @@ def main() -> None:
         default=None,
         help="CSV whose id column to exclude; repeatable (default: both prior batches)",
     )
+    parser.add_argument(
+        "--include-all-source",
+        action="append",
+        default=[],
+        metavar="SOURCE_TYPE",
+        help="take every candidate of this source_type (e.g. twitter) before random top-up; repeatable",
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--force", action="store_true", help="overwrite an existing output file")
     args = parser.parse_args()
@@ -117,9 +126,17 @@ def main() -> None:
 
     print(f"Found {len(candidates)} candidate row(s) matching a keyword and not already sampled.")
 
+    forced = [r for r in candidates if r["source_type"] in args.include_all_source]
+    rest = [r for r in candidates if r["source_type"] not in args.include_all_source]
+    if forced:
+        print(f"Including all {len(forced)} candidate(s) from {args.include_all_source}.")
+        if len(forced) > args.sample_size:
+            print(f"  that alone exceeds --sample-size {args.sample_size}; nothing else is drawn.")
+
     rng = random.Random(SEED)
-    sample_size = min(args.sample_size, len(candidates))
-    sampled = rng.sample(candidates, sample_size) if candidates else []
+    top_up = max(0, min(args.sample_size - len(forced), len(rest)))
+    sampled = forced + (rng.sample(rest, top_up) if top_up else [])
+    rng.shuffle(sampled)  # don't present all the forced rows as one block while labeling
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with open(args.output, "w", newline="", encoding="utf-8-sig") as f:
