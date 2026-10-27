@@ -44,6 +44,13 @@ SEED = 42
 MIN_LABELED_ROWS = 20  # below this, train/test metrics are close to meaningless
 
 
+def make_vectorizer_and_classifier() -> tuple[TfidfVectorizer, LogisticRegression]:
+    """The prototype's exact configuration — also used by finetune_gemma.py so its
+    TF-IDF comparison is this same model, not a re-tuned one."""
+    vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=2, max_features=3000)
+    return vectorizer, LogisticRegression(max_iter=1000, class_weight="balanced")
+
+
 def load_labeled_rows(path: Path) -> tuple[list[str], list[int], int]:
     texts, labels, skipped = [], [], 0
     # utf-8-sig: transparently handles the BOM export_labeling_sample.py writes (and is a
@@ -93,11 +100,10 @@ def main() -> None:
         texts, labels, test_size=args.test_size, random_state=SEED, stratify=stratify
     )
 
-    vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=2, max_features=3000)
+    vectorizer, clf = make_vectorizer_and_classifier()
     X_train = vectorizer.fit_transform(X_train_text)
     X_test = vectorizer.transform(X_test_text)
 
-    clf = LogisticRegression(max_iter=1000, class_weight="balanced")
     clf.fit(X_train, y_train)
     y_pred = clf.predict(X_test)
 
@@ -120,9 +126,8 @@ def main() -> None:
     # recall; the model actually served at request time (via fusion_service.py) shouldn't
     # throw away a fifth of an already-scarce positive class for no benefit once that
     # estimate is printed.
-    full_vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=2, max_features=3000)
+    full_vectorizer, full_clf = make_vectorizer_and_classifier()
     X_full = full_vectorizer.fit_transform(texts)
-    full_clf = LogisticRegression(max_iter=1000, class_weight="balanced")
     full_clf.fit(X_full, labels)
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
