@@ -132,35 +132,37 @@ def _model_a_forecast_for(conn: sqlite3.Connection):
         return _model_a, _model_a_forecast
 
 
-def _model_a_prediction(conn: sqlite3.Connection, route_name: str, target: datetime) -> tuple[dict | None, str | None]:
-    """(prediction, None) when Model A covers this route/time, else (None, reason). Never raises:
-    a Model A failure falls back to the historical average rather than failing /predict."""
+def _model_a_prediction(conn: sqlite3.Connection, route_name: str, target: datetime) -> tuple[dict | None, str | None, dict | None]:
+    """(prediction, reason, live). prediction is None (with a reason) when Model A doesn't cover
+    this route/time; live = {"anchor", "horizons"} whenever Model A can forecast the route at
+    all, even if the requested target is outside its 4 h — the dashboard chart always shows
+    it. Never raises: a Model A failure falls back to the historical average."""
     try:
         model, forecast = _model_a_forecast_for(conn)
     except Exception:
         traceback.print_exc()
-        return None, "Model A failed to run (see backend log)."
+        return None, "Model A failed to run (see backend log).", None
     if route_name not in forecast.minutes:
-        return None, "Model A wasn't trained on this route."
+        return None, "Model A wasn't trained on this route.", None
     if forecast.usable[route_name]:
-        return None, forecast.usable[route_name]
-    step = model.step_for(forecast, target)
-    if step is None and target < forecast.anchor:
-        return None, f"Model A only forecasts forward from the newest traffic data ({forecast.anchor:%d %b %H:%M} IST)."
-    if step is None:
-        last = forecast.anchor + timedelta(minutes=model.H * model.step_minutes)
-        return None, f"Model A only covers the 4 h after the newest traffic data (up to {last:%d %b %H:%M} IST)."
+        return None, forecast.usable[route_name], None
     minutes = forecast.minutes[route_name]
-    return {
-        "duration": float(minutes[step - 1]),
-        "horizon_minutes": step * model.step_minutes,
+    live = {
         "anchor": forecast.anchor,
         "horizons": [
             HorizonForecast(minutes_ahead=h, target_time=(forecast.anchor + timedelta(minutes=h)).isoformat(),
                             predicted_duration_minutes=round(float(minutes[h // model.step_minutes - 1]), 1))
             for h in REPORT_HORIZONS_MIN
         ],
-    }, None
+    }
+    step = model.step_for(forecast, target)
+    if step is None and target < forecast.anchor:
+        return None, f"Model A only forecasts forward from the newest traffic data ({forecast.anchor:%d %b %H:%M} IST).", live
+    if step is None:
+        last = forecast.anchor + timedelta(minutes=model.H * model.step_minutes)
+        return None, f"Model A only covers the 4 h after the newest traffic data (up to {last:%d %b %H:%M} IST).", live
+    return {"duration": float(minutes[step - 1]), "horizon_minutes": step * model.step_minutes,
+            "anchor": forecast.anchor}, None, live
 
 
 def get_route_prediction(
@@ -183,7 +185,7 @@ def get_route_prediction(
         raise HTTPException(status_code=404, detail=f"no historical observations yet for route '{route_name}'")
 
     historical_average_minutes = baseline["predicted_duration_minutes"]
-    model_a, model_a_reason = _model_a_prediction(conn, route_name, target_datetime)
+    model_a, model_a_reason, model_a_live = _model_a_prediction(conn, route_name, target_datetime)
     if model_a is not None and baseline["distance_km"]:
         forecast_model = "model_a_dae"
         baseline_duration = round(model_a["duration"], 1)
@@ -221,8 +223,8 @@ def get_route_prediction(
         **(baseline | {"predicted_duration_minutes": baseline_duration, "predicted_speed_kmh": baseline_speed}),
         forecast_model=forecast_model,
         forecast_horizon_minutes=model_a["horizon_minutes"] if model_a else None,
-        forecast_anchor=model_a["anchor"].isoformat() if model_a else None,
-        model_a_horizons=model_a["horizons"] if model_a else [],
+        forecast_anchor=model_a_live["anchor"].isoformat() if model_a_live else None,
+        model_a_horizons=model_a_live["horizons"] if model_a_live else [],
         model_a_unavailable_reason=model_a_reason,
         historical_average_duration_minutes=historical_average_minutes,
         adjustment_pct=event_adjustment["adjustment_pct"],

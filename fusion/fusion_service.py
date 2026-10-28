@@ -70,7 +70,9 @@ def _text(row) -> str:
 def _short(row) -> str:
     """Display snippet: the title alone when there is one (RSS bodies are HTML), else the text."""
     t = row["title"] if row["title"] and row["source_type"] not in ADVISORY_SOURCES else _text(row)
-    t = " ".join(html.unescape(re.sub(r"<[^>]+>|<!--.*?-->", " ", t)).split()).strip('"“” ').replace('"', "'")
+    # drop straight double quotes entirely: BTP posts open with a quoted heading ("Traffic Advisory")
+    # and the snippet is itself wrapped in “ ”
+    t = " ".join(html.unescape(re.sub(r"<[^>]+>|<!--.*?-->", " ", t)).replace('"', "").split()).strip("“” ")
     return t if len(t) <= EXPLANATION_TITLE_CHARS else t[: EXPLANATION_TITLE_CHARS - 1].rstrip() + "…"
 
 

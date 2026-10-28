@@ -20,10 +20,18 @@ class HistoryPoint(BaseModel):
     distance_text: str | None = None
 
 
+class AveragePoint(BaseModel):
+    at: str  # IST, middle of the hour
+    duration_minutes: float
+
+
 class RouteHistoryResponse(BaseModel):
     route_name: str
     hours: int
     points: list[HistoryPoint]
+    # historical-average baseline per hour (same buckets as /predict's fallback), from the
+    # window start to AVERAGE_LOOKAHEAD_HOURS ahead, so the chart can show "typical" vs actual
+    historical_average: list[AveragePoint] = []
 
 
 class EventItem(BaseModel):
@@ -106,8 +114,10 @@ class PredictionResponse(BaseModel):
     sample_size: int
     forecast_model: str = "historical_average"  # "model_a_dae" | "historical_average"
     forecast_horizon_minutes: int | None = None  # Model A step used: 20, 40, ... 240
-    forecast_anchor: str | None = None  # IST start of the newest 20-min bin Model A forecast from
-    model_a_horizons: list[HorizonForecast] = []  # Model A at 20/60/120/180/240 min ahead
+    forecast_anchor: str | None = None  # IST start of the newest 20-min bin Model A forecasts from
+    # Model A at 20/60/120/180/240 min ahead of forecast_anchor — present whenever Model A can
+    # forecast this route, even when the requested target itself fell back to the average
+    model_a_horizons: list[HorizonForecast] = []
     model_a_unavailable_reason: str | None = None
     historical_average_duration_minutes: float | None = None  # always present, for comparison
     # Fusion layer (forecast + Model B event detection, see fusion/fusion_service.py);

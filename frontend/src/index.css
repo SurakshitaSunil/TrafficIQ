@@ -35,6 +35,8 @@ a:hover { color: var(--color-link-hover); text-decoration: underline; }
 .route-navigation__swatch--high { background: var(--color-congestion-high); }
 
 .app-header { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1rem; border-bottom: 1px solid var(--color-header-border); }
+.route-chart__caption { margin: 0.75rem 0 0; font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.45; }
+.route-chart__caption strong { color: var(--color-text-primary); }
 .app-header__logo { width: 40px; height: 40px; }
 .app-header h1 { margin: 0; font-size: 1.5rem; }
 .collection-status { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; font-size: 0.8rem; color: var(--color-text-secondary); }

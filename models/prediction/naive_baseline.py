@@ -166,6 +166,17 @@ def build_speed_buckets(conn: sqlite3.Connection, route_name: str, exclude_dista
     return buckets, hour_only, overall
 
 
+def speed_for_slot(buckets, hour_only, overall, is_weekend: bool, hour: int) -> tuple[float, int, str]:
+    """(avg_speed_kmh, sample_size, bucket_level) for one day-type x hour, falling back
+    to the hour across day-types, then the route average, when the bucket is thin."""
+    exact = buckets.get((is_weekend, hour))
+    if exact and exact["n"] >= MIN_SAMPLES_PER_BUCKET:
+        return exact["avg_speed_kmh"], exact["n"], "day_type_and_hour"
+    if hour in hour_only:
+        return hour_only[hour]["avg_speed_kmh"], hour_only[hour]["n"], "hour_only"
+    return overall["avg_speed_kmh"], overall["n"], "route_average"
+
+
 def predict_naive(
     conn: sqlite3.Connection, route_name: str, target_datetime: datetime, exclude_distance_outliers: bool = False
 ) -> dict | None:
@@ -192,19 +203,7 @@ def predict_naive(
     if overall is None:
         return None
 
-    exact = buckets.get((is_weekend, hour))
-    if exact and exact["n"] >= MIN_SAMPLES_PER_BUCKET:
-        predicted_speed_kmh = exact["avg_speed_kmh"]
-        sample_size = exact["n"]
-        bucket_level = "day_type_and_hour"
-    elif hour in hour_only:
-        predicted_speed_kmh = hour_only[hour]["avg_speed_kmh"]
-        sample_size = hour_only[hour]["n"]
-        bucket_level = "hour_only"
-    else:
-        predicted_speed_kmh = overall["avg_speed_kmh"]
-        sample_size = overall["n"]
-        bucket_level = "route_average"
+    predicted_speed_kmh, sample_size, bucket_level = speed_for_slot(buckets, hour_only, overall, is_weekend, hour)
 
     distance_km = overall["avg_distance_km"]
     predicted_duration_minutes = (distance_km / predicted_speed_kmh) * 60 if predicted_speed_kmh else None
