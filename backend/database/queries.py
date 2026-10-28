@@ -50,6 +50,28 @@ def route_durations_sorted(conn: sqlite3.Connection, route_name: str) -> list[in
     return [row[0] for row in rows]
 
 
+def event_probabilities(conn: sqlite3.Connection, item_ids: list[int], model: str) -> dict[int, float]:
+    """Stored Model B probabilities (written by models/event_detection/classify_events.py).
+    Items not classified yet are simply absent; so is everything if the table doesn't
+    exist yet (classify_events.py creates it on its first run)."""
+    if not item_ids:
+        return {}
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT item_id, probability
+            FROM event_classifications
+            WHERE model = ? AND item_id IN ({",".join("?" * len(item_ids))})
+            """,
+            (model, *item_ids),
+        ).fetchall()
+    except sqlite3.OperationalError as e:
+        if "no such table" in str(e):
+            return {}
+        raise
+    return {row[0]: row[1] for row in rows}
+
+
 def recent_events(conn: sqlite3.Connection, limit: int, offset: int) -> list[sqlite3.Row]:
     return conn.execute(
         """

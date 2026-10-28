@@ -82,10 +82,17 @@ METR_FREE_FLOW_MPH = 67.75
 def load_route_grid(db_path: Path):
     """Returns (durations [T, n] minutes, interpolated; observed [T, n] bool; local timestamps; route names)."""
     conn = sqlite3.connect(db_path)
+    try:
+        return route_grid_from_conn(conn)
+    finally:
+        conn.close()
+
+
+def route_grid_from_conn(conn: sqlite3.Connection):
+    """load_route_grid on an open connection (route_forecaster.py reuses the backend's)."""
     df = pd.read_sql(
         "SELECT collected_at, route_name, duration_minutes FROM route_observations "
         "WHERE status = 'ok' AND duration_minutes > 0", conn)
-    conn.close()
     # collected_at is UTC; the stored hour/weekday columns are UTC too, so derive local time here
     local = pd.to_datetime(df["collected_at"], utc=True, format="ISO8601").dt.tz_convert(LOCAL_TZ)
     df["bin"] = local.dt.floor(f"{STEP_MINUTES}min")

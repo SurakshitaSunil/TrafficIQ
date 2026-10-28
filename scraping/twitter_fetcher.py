@@ -59,6 +59,11 @@ SCROLL_PAUSE_MS = 2500
 DELAY_BETWEEN_ACCOUNTS_SEC = (8, 15)  # randomized, so requests don't land on a fixed beat
 
 TWEET_SELECTOR = 'article[data-testid="tweet"]'
+ALL_VIEW_WAIT_MS = 25_000
+SEARCH_WAIT_MS = 25_000
+# The account fusion's event adjustment depends on (BTP advisories). If it fails, the run
+# counts as an X failure for alerting (x_status.py) even when the other accounts worked.
+REQUIRED_ACCOUNTS = ("blrcitytraffic",)
 LOGIN_WALL_MARKERS = ["Sign in to X", "Log in", "Sign up"]
 STATUS_ID_PATTERN = re.compile(r"/status/(\d+)")
 
@@ -144,13 +149,49 @@ def check_logged_in(page, handle: str) -> None:
         )
 
 
-def fetch_account(page, handle: str) -> list[dict]:
-    page.goto(f"https://x.com/{handle}", timeout=NAV_TIMEOUT_MS, wait_until="domcontentloaded")
+def browser_user_agent(browser) -> str:
+    """A regular desktop Chrome user agent for the bundled Chromium's version. Headless
+    Chromium otherwise says "HeadlessChrome", and since 2026-10-29 X's new profile timeline
+    (UserOriginalsTimeline, behind a "Posts" dropdown) never loaded for it on
+    @blrcitytraffic, while the same profile loaded fine in a normal browser."""
+    major = browser.version.split(".")[0]
+    return f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
+
+
+def wait_for_posts(page, timeout_ms: int) -> bool:
     try:
-        page.wait_for_selector(TWEET_SELECTOR, timeout=TWEET_WAIT_MS)
+        page.wait_for_selector(TWEET_SELECTOR, timeout=timeout_ms)
+        return True
     except PlaywrightTimeoutError:
+        return False
+
+
+def select_all_posts(page) -> bool:
+    """Profile's "Posts" tab is now a dropdown (All / Posts / Highlights); choose All."""
+    try:
+        tab = page.get_by_role("tab", name=re.compile(r"^Posts")).first
+        tab.wait_for(state="visible", timeout=10_000)
+        tab.click()
+        all_item = re.compile(r"^All$")
+        page.get_by_role("menuitem", name=all_item).or_(page.get_by_role("menuitemradio", name=all_item))             .or_(page.get_by_role("option", name=all_item)).first.click(timeout=5_000)
+        return True
+    except PlaywrightTimeoutError:
+        return False
+
+
+def fetch_account(page, handle: str) -> list[dict]:
+    """Profile timeline first; if it renders nothing, the "All" view of the Posts dropdown,
+    then X search's Latest tab for from:handle (a different timeline request entirely)."""
+    page.goto(f"https://x.com/{handle}", timeout=NAV_TIMEOUT_MS, wait_until="domcontentloaded")
+    if not wait_for_posts(page, TWEET_WAIT_MS):
         check_logged_in(page, handle)  # raises if it's a login wall
-        raise ValueError(f"no posts rendered for @{handle} (renamed, suspended, or protected account?)")
+        if not (select_all_posts(page) and wait_for_posts(page, ALL_VIEW_WAIT_MS)):
+            page.goto(f"https://x.com/search?q=from%3A{handle}&src=typed_query&f=live",
+                      timeout=NAV_TIMEOUT_MS, wait_until="domcontentloaded")
+            if not wait_for_posts(page, SEARCH_WAIT_MS):
+                check_logged_in(page, handle)
+                raise ValueError(f"no posts rendered for @{handle}: profile timeline, its 'All' view and "
+                                 f"search (from:{handle}) all stayed empty")
 
     by_key: dict[str, dict] = {}
     for scroll in range(SCROLLS_PER_ACCOUNT + 1):
@@ -209,11 +250,12 @@ def run() -> None:
 
     conn = init_db()
     succeeded = 0
+    failed: list[str] = []
     print(f"[{datetime.now().isoformat(timespec='seconds')}] fetching {len(accounts)} X account(s)...")
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=HEADLESS)
-            context = browser.new_context()
+            context = browser.new_context(user_agent=browser_user_agent(browser), viewport={"width": 1280, "height": 900})
             context.add_cookies(cookies)
             page = context.new_page()
             try:
@@ -227,6 +269,7 @@ def run() -> None:
                         raise  # every remaining account would hit the same wall — stop the run
                     except Exception as e:
                         print(f"  !!  @{handle:<25} failed — {e}")
+                        failed.append(handle)
                     if i < len(accounts) - 1:
                         time.sleep(random.uniform(*DELAY_BETWEEN_ACCOUNTS_SEC))
             finally:
@@ -236,6 +279,12 @@ def run() -> None:
     if succeeded == 0:
         # The per-account lines above are lost under pythonw; raising puts this in collection.log
         raise RuntimeError(f"all {len(accounts)} X accounts failed — no posts fetched this run")
+    missing = [h for h in REQUIRED_ACCOUNTS if h in failed]
+    if missing:
+        # the other accounts' posts are already saved; failing the run is what makes the
+        # scheduler count it toward the desktop alert (x_status.py)
+        raise RuntimeError(f"required X account(s) failed: {', '.join('@' + h for h in missing)} "
+                           f"({succeeded} other account(s) fetched OK)")
     print("done.\n")
 
 

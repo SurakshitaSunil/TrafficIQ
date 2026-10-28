@@ -17,9 +17,14 @@ joblib==1.6.0                # arrives transitively via scikit-learn, pinned exp
                               # baseline_tfidf_lr.py/fusion_service.py call it directly to persist/load the classifier
 
 # NLP / Small Language Model (event detection, Model B)
-transformers==4.46.0
+# Upgraded 2026-10-28 from transformers 4.46.0 / peft 0.13.2, which predate Gemma 3 —
+# these are the versions finetune_gemma.pt was trained with (Colab), needed to load it.
+transformers==5.20.2         # >= 4.57 registers Gemma3TextForSequenceClassification
 accelerate==1.1.0
-peft==0.13.2                # LoRA / efficient fine-tuning
+peft==0.21.2                 # LoRA / efficient fine-tuning
+huggingface_hub==1.33.0      # arrives via transformers; pinned explicitly (gated-model login: `hf auth login`)
+tokenizers==0.23.2           # arrives via transformers
+safetensors==0.8.0           # arrives via transformers
 
 # Backend
 # SQLite is part of the Python standard library (sqlite3) — no separate package needed

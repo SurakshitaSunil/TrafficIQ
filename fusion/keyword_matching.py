@@ -1,8 +1,8 @@
 """
 keyword_matching.py — shared "does this raw_text_items row mention this route" logic.
 
-Used by both fusion_service.py (event-aware prediction adjustment, +/-3 days around a
-target date) and backend/services/nearby_events_service.py (the broader Nearby Events
+Used by both fusion_service.py (event-aware prediction adjustment, items published
+earlier on the target's IST day) and backend/services/nearby_events_service.py (the broader Nearby Events
 feed, last N days). Extracted here so both features match on the exact same per-route
 keyword list and the exact same case-insensitive substring rule, instead of two copies
 that could drift apart.

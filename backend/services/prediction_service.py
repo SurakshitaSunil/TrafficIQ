@@ -1,18 +1,33 @@
 import math
 import sqlite3
-from datetime import date, datetime
+import sys
+import threading
+import traceback
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from fastapi import HTTPException
 
 from backend.database.queries import route_durations_sorted
-from backend.schemas import AlternateSuggestion, PredictionResponse
+from backend.schemas import AlternateSuggestion, HorizonForecast, PredictionResponse
 from backend.services.routes_service import is_known_route
 from fusion.fusion_service import get_event_adjustment
 from models.prediction.naive_baseline import IST, MIN_SAMPLES_PER_BUCKET, build_speed_buckets, predict_naive
 
-# PLACEHOLDER HEURISTICS, NOT VALIDATED NUMBERS — same status as fusion_service.py's
-# adjustment formula. Flagging per explicit instruction rather than presenting these
-# as tuned thresholds.
+# route_forecaster.py imports its siblings (finetune_routes, pretrain_dae) as top-level modules
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "models" / "prediction"))
+from route_forecaster import REPORT_HORIZONS_MIN, RouteForecaster  # noqa: E402
+
+# Model A (fine-tuned DAE) is loaded once per process and its forecast for all routes is
+# recomputed only when new route_observations arrive (~every 20 min), not per request.
+_model_a: RouteForecaster | None = None
+_model_a_forecast = None
+_model_a_key = None
+_model_a_lock = threading.Lock()
+
+# PLACEHOLDER HEURISTICS, NOT VALIDATED NUMBERS (unlike fusion_service.py's event
+# adjustment, which is measured by evaluation/event_effect.py). Flagging per explicit
+# instruction rather than presenting these as tuned thresholds.
 ALTERNATE_WINDOW_HOURS = 4  # how far either side of the requested hour to look for a better slot
 
 # Congestion level — drives both the map colour (FR10) and the alternate-time suggestion,
@@ -106,6 +121,48 @@ def _suggest_alternate_hour(
     return best
 
 
+def _model_a_forecast_for(conn: sqlite3.Connection):
+    global _model_a, _model_a_forecast, _model_a_key
+    key = conn.execute("SELECT COUNT(*), MAX(collected_at) FROM route_observations").fetchone()
+    with _model_a_lock:
+        if _model_a is None:
+            _model_a = RouteForecaster.load()
+        if key != _model_a_key:
+            _model_a_forecast, _model_a_key = _model_a.forecast(conn), key
+        return _model_a, _model_a_forecast
+
+
+def _model_a_prediction(conn: sqlite3.Connection, route_name: str, target: datetime) -> tuple[dict | None, str | None]:
+    """(prediction, None) when Model A covers this route/time, else (None, reason). Never raises:
+    a Model A failure falls back to the historical average rather than failing /predict."""
+    try:
+        model, forecast = _model_a_forecast_for(conn)
+    except Exception:
+        traceback.print_exc()
+        return None, "Model A failed to run (see backend log)."
+    if route_name not in forecast.minutes:
+        return None, "Model A wasn't trained on this route."
+    if forecast.usable[route_name]:
+        return None, forecast.usable[route_name]
+    step = model.step_for(forecast, target)
+    if step is None and target < forecast.anchor:
+        return None, f"Model A only forecasts forward from the newest traffic data ({forecast.anchor:%d %b %H:%M} IST)."
+    if step is None:
+        last = forecast.anchor + timedelta(minutes=model.H * model.step_minutes)
+        return None, f"Model A only covers the 4 h after the newest traffic data (up to {last:%d %b %H:%M} IST)."
+    minutes = forecast.minutes[route_name]
+    return {
+        "duration": float(minutes[step - 1]),
+        "horizon_minutes": step * model.step_minutes,
+        "anchor": forecast.anchor,
+        "horizons": [
+            HorizonForecast(minutes_ahead=h, target_time=(forecast.anchor + timedelta(minutes=h)).isoformat(),
+                            predicted_duration_minutes=round(float(minutes[h // model.step_minutes - 1]), 1))
+            for h in REPORT_HORIZONS_MIN
+        ],
+    }, None
+
+
 def get_route_prediction(
     conn: sqlite3.Connection, route_name: str, date_str: str, hour: int | None
 ) -> PredictionResponse:
@@ -125,12 +182,29 @@ def get_route_prediction(
     if baseline is None:
         raise HTTPException(status_code=404, detail=f"no historical observations yet for route '{route_name}'")
 
-    event_adjustment = get_event_adjustment(conn, route_name, target_date)
+    historical_average_minutes = baseline["predicted_duration_minutes"]
+    model_a, model_a_reason = _model_a_prediction(conn, route_name, target_datetime)
+    if model_a is not None and baseline["distance_km"]:
+        forecast_model = "model_a_dae"
+        baseline_duration = round(model_a["duration"], 1)
+        baseline_speed = round(baseline["distance_km"] / model_a["duration"] * 60, 1)
+        basis = (f"Model A forecast for {model_a['horizon_minutes']} min after the newest traffic reading "
+                 f"({model_a['anchor']:%H:%M} IST): {baseline_duration:g} min.")
+    else:
+        forecast_model = "historical_average"
+        baseline_duration = historical_average_minutes
+        baseline_speed = baseline["predicted_speed_kmh"]
+        basis = (f"Historical average for a {'weekend' if baseline['is_weekend'] else 'weekday'} at {hour}:00: "
+                 f"{baseline_duration:g} min. {model_a_reason or 'Model A unavailable.'}")
+        model_a = None
+
+    # the measured event effect is relative to the slot's historical normal, so it's only
+    # applied on top of that baseline — see fusion/fusion_service.py's docstring
+    event_adjustment = get_event_adjustment(conn, route_name, target_datetime,
+                                            apply_adjustment=forecast_model == "historical_average")
 
     adjusted_duration_minutes = None
     adjusted_speed_kmh = None
-    baseline_duration = baseline["predicted_duration_minutes"]
-    baseline_speed = baseline["predicted_speed_kmh"]
     if baseline_duration is not None and baseline_speed is not None:
         factor = 1 + event_adjustment["adjustment_pct"] / 100
         adjusted_duration_minutes = round(baseline_duration * factor, 1)
@@ -144,12 +218,18 @@ def get_route_prediction(
 
     return PredictionResponse(
         route_name=route_name,
-        **baseline,
+        **(baseline | {"predicted_duration_minutes": baseline_duration, "predicted_speed_kmh": baseline_speed}),
+        forecast_model=forecast_model,
+        forecast_horizon_minutes=model_a["horizon_minutes"] if model_a else None,
+        forecast_anchor=model_a["anchor"].isoformat() if model_a else None,
+        model_a_horizons=model_a["horizons"] if model_a else [],
+        model_a_unavailable_reason=model_a_reason,
+        historical_average_duration_minutes=historical_average_minutes,
         adjustment_pct=event_adjustment["adjustment_pct"],
         adjusted_duration_minutes=adjusted_duration_minutes,
         adjusted_speed_kmh=adjusted_speed_kmh,
         confidence=event_adjustment["confidence"],
-        explanation=event_adjustment["explanation"],
+        explanation=f"{basis} {event_adjustment['explanation']}",
         matched_events=event_adjustment["matched_events"],
         alternate_suggestion=alternate_suggestion,
         **congestion,

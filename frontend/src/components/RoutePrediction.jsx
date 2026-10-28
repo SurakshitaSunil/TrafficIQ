@@ -77,12 +77,21 @@ export default function RoutePrediction({ routeName, date, hour, onDateChange, o
             {prediction.explanation}
           </p>
 
-          <p className="route-prediction__meta">
-            Baseline (no events): {prediction.predicted_speed_kmh ?? "—"} km/h,{" "}
-            {prediction.predicted_duration_minutes ?? "—"} min — {prediction.is_weekend ? "Weekend" : "Weekday"}, hour{" "}
-            {prediction.hour}, based on {BUCKET_LABELS[prediction.bucket_level] ?? prediction.bucket_level} (n=
-            {prediction.sample_size})
-          </p>
+          {prediction.forecast_model === "model_a_dae" ? (
+            <p className="route-prediction__meta">
+              Forecast (no events): {prediction.predicted_speed_kmh ?? "—"} km/h,{" "}
+              {prediction.predicted_duration_minutes ?? "—"} min — Model A, {prediction.forecast_horizon_minutes} min
+              after the newest traffic reading (historical average for this slot:{" "}
+              {prediction.historical_average_duration_minutes ?? "—"} min)
+            </p>
+          ) : (
+            <p className="route-prediction__meta">
+              Baseline (no events): {prediction.predicted_speed_kmh ?? "—"} km/h,{" "}
+              {prediction.predicted_duration_minutes ?? "—"} min — {prediction.is_weekend ? "Weekend" : "Weekday"}, hour{" "}
+              {prediction.hour}, based on {BUCKET_LABELS[prediction.bucket_level] ?? prediction.bucket_level} (n=
+              {prediction.sample_size})
+            </p>
+          )}
 
           {prediction.alternate_suggestion && (
             // same congestion_level as the map's line colour (backend guarantees the

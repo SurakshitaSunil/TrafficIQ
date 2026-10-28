@@ -3,9 +3,13 @@ classifier.py — loads and caches the persisted Model B prototype classifier
 (models/event_detection/checkpoints/classifier.joblib, produced by
 models/event_detection/baseline_tfidf_lr.py), plus the shared vectorize+predict step.
 
-Used by fusion_service.py (event-aware prediction adjustment) and
-backend/services/nearby_events_service.py (per-item traffic_relevant flag) so both
-features share one cached model instance rather than loading/refitting it twice.
+Used by fusion_service.py (event-aware prediction adjustment) only. Until 2026-10-28
+it also set Nearby Events' traffic_relevant badge; that now comes from the fine-tuned
+Gemma Model B's stored classifications (models/event_detection/classify_events.py).
+Fusion stays on this prototype (decided 2026-10-28): Gemma's precision on non-X content
+was 0.36 at 0.5, and the validation-split threshold sweep
+(models/event_detection/tune_threshold.py) found no threshold where Gemma beats TF-IDF
+(best: 0.7, P 0.96 / R 0.72 vs TF-IDF's 0.96 / 0.75). Also the evaluation baseline.
 
 IMPORTANT — this is the first-pass TF-IDF + LogisticRegression prototype, not the
 planned fine-tuned Gemma 3 270M Model B. Its precision/recall on the traffic-relevant

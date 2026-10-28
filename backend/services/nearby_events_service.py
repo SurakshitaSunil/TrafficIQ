@@ -5,9 +5,17 @@ raw_text_items matched by a two-layer filter, independent of Model B's classifie
 
 Deliberately broader than fusion_service.py's event-aware adjustment: a cultural
 fair or exhibition Model B correctly labels traffic-irrelevant (it doesn't disrupt
-traffic) is still worth surfacing here as a "nearby happening." The classifier still
-runs, but only to set a traffic_relevant flag per item for the frontend to badge —
-never to exclude anything, unlike fusion_service.py.
+traffic) is still worth surfacing here as a "nearby happening." Model B's verdict is
+only used to set a traffic_relevant flag per item for the frontend to badge — never to
+exclude anything, unlike fusion_service.py.
+
+MODEL B HERE IS THE FINE-TUNED GEMMA 3 270M (since 2026-10-28), read from the
+event_classifications table that the scheduler fills via
+models/event_detection/classify_events.py — never run per request (~0.2-0.5 s per item
+on CPU). An item the scheduler hasn't reached yet gets traffic_relevant=None (no badge).
+fusion_service.py deliberately still uses the TF-IDF prototype: Gemma's precision on
+non-X content (0.36 on the test split) isn't yet trusted to drive the travel-time
+adjustment, while a wrong badge here costs nothing.
 
 TWO-LAYER FILTER:
   1. Location layer (fusion.keyword_matching, shared with fusion_service.py) — does
@@ -34,10 +42,13 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
+from backend.database.queries import event_probabilities
 from backend.schemas import NearbyEventItem, NearbyEventsResponse
 from backend.services.routes_service import is_known_route
-from fusion.classifier import load_classifier, predict_traffic_relevant
 from fusion.keyword_matching import fetch_keyword_matches, load_route_keywords
+
+GEMMA_MODEL_NAME = "gemma3-270m-lora"  # = classify_events.MODEL_NAME (not imported: that pulls in torch)
+BADGE_THRESHOLD = 0.5  # the checkpoint's own decision threshold; see tune_threshold.py before changing
 
 EVENT_TYPE_PHRASES = [
     "food festival",
@@ -76,12 +87,7 @@ def get_nearby_events(
     total = len(rows)
     page = rows[offset : offset + limit]
 
-    traffic_relevant_by_id: dict[int, bool] = {}
-    if page:
-        model = load_classifier()
-        texts = [f"{row['title'] or ''} {row['body'] or ''}".strip() for row in page]
-        flags = predict_traffic_relevant(model, texts)
-        traffic_relevant_by_id = {row["id"]: flag for row, flag in zip(page, flags)}
+    probabilities = event_probabilities(conn, [row["id"] for row in page], GEMMA_MODEL_NAME)
 
     items = [
         NearbyEventItem(
@@ -91,7 +97,8 @@ def get_nearby_events(
             title=row["title"],
             url=row["url"],
             published_at=row["published_at"],
-            traffic_relevant=traffic_relevant_by_id.get(row["id"], False),
+            traffic_relevant=(probabilities[row["id"]] >= BADGE_THRESHOLD) if row["id"] in probabilities else None,
+            traffic_relevance_probability=probabilities.get(row["id"]),
         )
         for row in page
     ]

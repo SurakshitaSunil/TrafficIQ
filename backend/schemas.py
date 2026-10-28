@@ -60,6 +60,12 @@ class AlternateSuggestion(BaseModel):
     congestion_level: str
 
 
+class HorizonForecast(BaseModel):
+    minutes_ahead: int  # after PredictionResponse.forecast_anchor
+    target_time: str
+    predicted_duration_minutes: float
+
+
 class NearbyEventItem(BaseModel):
     id: int
     source_type: str
@@ -67,7 +73,9 @@ class NearbyEventItem(BaseModel):
     title: str | None = None
     url: str | None = None
     published_at: str | None = None
-    traffic_relevant: bool
+    # Model B (Gemma) verdict from the stored event_classifications; None = not classified yet
+    traffic_relevant: bool | None = None
+    traffic_relevance_probability: float | None = None
 
 
 class NearbyEventsResponse(BaseModel):
@@ -84,14 +92,23 @@ class PredictionResponse(BaseModel):
     target_datetime: str
     is_weekend: bool
     hour: int
-    # Model A's naive baseline, unadjusted — kept alongside the adjusted_* fields below
-    # so "with events vs without" stays directly comparable for the evaluation plan.
+    # The travel-time forecast before any event adjustment — kept alongside the adjusted_*
+    # fields below so "with events vs without" stays directly comparable for evaluation.
+    # From Model A (fine-tuned DAE) when the target is within its 4 h horizon of the newest
+    # data, else the historical average (bucket_level/sample_size describe that baseline).
     predicted_speed_kmh: float | None = None
     predicted_duration_minutes: float | None = None
     distance_km: float | None = None
     bucket_level: str
     sample_size: int
-    # Fusion layer (Model A baseline + Model B event detection, see fusion/fusion_service.py)
+    forecast_model: str = "historical_average"  # "model_a_dae" | "historical_average"
+    forecast_horizon_minutes: int | None = None  # Model A step used: 20, 40, ... 240
+    forecast_anchor: str | None = None  # IST start of the newest 20-min bin Model A forecast from
+    model_a_horizons: list[HorizonForecast] = []  # Model A at 20/60/120/180/240 min ahead
+    model_a_unavailable_reason: str | None = None
+    historical_average_duration_minutes: float | None = None  # always present, for comparison
+    # Fusion layer (forecast + Model B event detection, see fusion/fusion_service.py);
+    # explanation = which forecast was used + what events were detected and their effect
     adjustment_pct: float = 0
     adjusted_speed_kmh: float | None = None
     adjusted_duration_minutes: float | None = None
@@ -117,3 +134,10 @@ class StatusResponse(BaseModel):
     events_latest: str | None
     is_collecting: bool
     freshness_threshold_minutes: int
+    # X/Twitter collection health (scraping/x_status.py) — X is the one source that can
+    # silently break (locked/logged-out account), so its staleness is surfaced on its own
+    x_last_success: str | None = None
+    x_last_attempt: str | None = None
+    x_consecutive_failures: int = 0
+    x_last_error: str | None = None
+    x_is_healthy: bool = False
