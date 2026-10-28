@@ -1,39 +1,36 @@
 """
-nearby_events_service.py — the "Nearby Events" feed from the original pitch deck
-(not present in the later requirements doc — see conversation): route-scoped
-raw_text_items matched by a two-layer filter, independent of Model B's classifier.
+nearby_events_service.py — the "Nearby Events" feature from Presentation 1: genuine local
+happenings people might want to attend (festivals, melas, concerts, exhibitions, cultural
+events) — "an insight beyond just traffic." Distinct from traffic advisories and from
+fusion_service.py; independent of Model B except for the per-item badge below.
 
-Deliberately broader than fusion_service.py's event-aware adjustment: a cultural
-fair or exhibition Model B correctly labels traffic-irrelevant (it doesn't disrupt
-traffic) is still worth surfacing here as a "nearby happening." Model B's verdict is
-only used to set a traffic_relevant flag per item for the frontend to badge — never to
-exclude anything, unlike fusion_service.py.
+TWO SCOPES, NEVER A BLANK SECTION (decided 2026-10-29):
+  route — "Near your route": an event-term match that also names one of this route's
+          places: its routes_config.json keywords plus the venues in ROUTE_VENUES
+          (KTPO -> Whitefield, Palace Grounds, BIEC, Chinnaswamy, Kanteerava, ...).
+  city  — "Also happening in Bengaluru this week": when the route has no match in the
+          window, Bengaluru event-term matches from anywhere in the city (looking back up
+          to CITY_FALLBACK_MAX_DAYS, and labelled with that window, if the week is empty).
 
-MODEL B HERE IS THE FINE-TUNED GEMMA 3 270M (since 2026-10-28), read from the
-event_classifications table that the scheduler fills via
-models/event_detection/classify_events.py — never run per request (~0.2-0.5 s per item
-on CPU). An item the scheduler hasn't reached yet gets traffic_relevant=None (no badge).
-fusion_service.py deliberately still uses the TF-IDF prototype: Gemma's precision on
-non-X content (0.36 on the test split) isn't yet trusted to drive the travel-time
-adjustment, while a wrong badge here costs nothing.
+WHY THIS SHAPE (measured 2026-10-29 on 14,836 items, 1 Sep - 28 Oct): the sources do carry
+real happenings — about 22 distinct Bengaluru events in 8 weeks, mostly city news — but
+news describes them by venue and date, not by the roads our routes use: route keywords
+plus event terms found 1 genuine event in 8 weeks (Urdu Habba at Vidhana Soudha). Hence
+the venue list, and the city-wide fallback so the section is never empty.
 
-TWO-LAYER FILTER:
-  1. Location layer (fusion.keyword_matching, shared with fusion_service.py) — does
-     the item mention this route's locality/landmark keywords at all.
-  2. Event-type layer (EVENT_TYPE_PHRASES below, local to this feature) — does the
-     item actually read as an event worth attending, not just route-adjacent news.
+EVENT_TERMS are whole-word matches (an earlier substring list matched "fest" inside
+"festive"). Measured and left out as mostly noise: "fair" (53 matches, nearly all the
+adjective: "is this fair?"), "celebration" (69, crackers complaints and private
+functions), "workshop" (28, mostly corporate/government training), "gathering",
+"parade" (the "East Parade" road). SERVICE_MELA drops government service camps
+("e-Khata Mela", "job mela"); NOT_EVENT_TITLE drops festival-related news that
+isn't an event to attend (festival waste, crackers, toll-plaza rush, special trains).
+Ranga Shankara (JP Nagar) and other south-Bengaluru venues map to no route: none of the
+15 routes passes near them, so their events appear only in the city-wide scope.
 
-EVENT_TYPE_PHRASES is deliberately multi-word. An earlier single-word list (festival,
-mela, exhibition, fair, gig, concert, procession, expo, carnival, celebration,
-marathon, tournament, fest, program, workshop, performance) was sanity-checked
-against 14 days of raw_text_items: 184 keyword hits, but a manual review of the first
-20 found only ~5-6 genuine events — the rest were single ambiguous words matching
-unrelated political/legal/sports/retail-marketing content (worst offenders: bare
-"fest" matching "festive season" marketing copy, bare "fair" matching "fair use"/
-"fair share", bare "program"/"programme" matching government and academic programs,
-bare "performance" matching sports results, bare "celebration" matching a retail
-product-collection name). Replaced with tight phrases instead of re-adding those
-words — prefer under-matching to repeating that noise.
+MODEL B badge: the fine-tuned Gemma 3 270M's stored probability (event_classifications,
+filled by the scheduler via models/event_detection/classify_events.py — never run per
+request); traffic_relevant=None until an item is classified. Unchanged by this feature.
 """
 
 import re
@@ -45,31 +42,95 @@ from fastapi import HTTPException
 from backend.database.queries import event_probabilities
 from backend.schemas import NearbyEventItem, NearbyEventsResponse
 from backend.services.routes_service import is_known_route
-from fusion.keyword_matching import fetch_keyword_matches, load_route_keywords
+from fusion.keyword_matching import load_route_keywords
 
 GEMMA_MODEL_NAME = "gemma3-270m-lora"  # = classify_events.MODEL_NAME (not imported: that pulls in torch)
 BADGE_THRESHOLD = 0.5  # the checkpoint's own decision threshold; see tune_threshold.py before changing
 
-EVENT_TYPE_PHRASES = [
-    "food festival",
-    "cultural programme",
-    "literary fest",
-    "exhibition",
-    "mela",
-    "carnival",
-    "immersion procession",
+EVENT_TERMS = [
+    "festival", "fest", "mela", "carnival", "concert", "expo", "utsav", "utsava", "habba",
+    "jatre", "jaatre", "mahotsav", "mahotsava", "cultural programme", "cultural program",
 ]
+_EVENT_RE = re.compile(r"(?<![a-z])(?:" + "|".join(map(re.escape, EVENT_TERMS)) + r")s?(?![a-z])", re.IGNORECASE)
+_EXHIBITION_RE = re.compile(r"(?<![a-z])exhibitions?(?![a-z])(?!\s+cent(?:re|er))", re.IGNORECASE)  # not BIEC's name
+NOT_EVENT_TITLE = re.compile(r"waste|garbage|crackers|toll plaza|special trains?|raid|rush chokes", re.IGNORECASE)
+# "mela" is also the word for government service camps (e-Khata, job, loan, Aadhaar...)
+SERVICE_MELA = re.compile(r"(?:e-?khata|khata|job|loan|aadhaa?r|ration|pension|grievance|udyoga)\s+mela", re.IGNORECASE)
 
-# Word-boundary, not substring: plain "mela" in phrase matched "melatonin" in a Reddit
-# post's body text during verification (same class of bug as bare "fest" matching
-# "festive" in the original 16-word list) — \b prevents that without weakening the
-# multi-word phrases, which were already effectively safe as substrings.
-_EVENT_TYPE_PATTERNS = [re.compile(r"\b" + re.escape(phrase) + r"\b", re.IGNORECASE) for phrase in EVENT_TYPE_PHRASES]
+# Venues and landmarks beyond each route's routes_config.json keywords. Left-boundary
+# matching like fusion/keyword_matching.py: "Yeshwanthpura" matches, "Akkihebbalu" doesn't.
+ROUTE_VENUES = {
+    "phoenix_marketcity_whitefield_corridor": ["ktpo", "phoenix marketcity", "whitefield", "mahadevapura", "brookefield"],
+    "palace_grounds_corridor": ["palace grounds", "bangalore palace", "bengaluru palace", "tripura vasini", "gayathri vihar"],
+    "biec_exhibition_corridor": ["biec", "bangalore international exhibition", "tumkur road", "yeshwanthpur"],
+    "chinnaswamy_stadium_corridor": ["chinnaswamy", "mg road", "church street", "brigade road", "cubbon road"],
+    "kanteerava_stadium_corridor": ["kanteerava", "double road"],
+    "freedom_park_corridor": ["freedom park", "town hall", "ravindra kalakshetra", "kalasipalya", "kr market"],
+    "vidhana_soudha_corridor": ["vidhana soudha", "cubbon park", "race course road", "chitrakala parishath", "ngma"],
+    "iskcon_janmashtami_corridor": ["iskcon", "rajajinagar", "mahalakshmi layout", "malleswaram", "malleshwaram"],
+    "ganesha_immersion_ulsoor_corridor": ["ulsoor", "halasuru", "tannery road"],
+    "hebbal_airport_road_corridor": ["hebbal", "kempegowda international airport", "bengaluru airport"],
+    "phoenix_mall_of_asia_corridor": ["phoenix mall of asia", "hebbal", "ballari road"],
+    "silk_board_to_ecity": ["electronic city", "electronics city", "silk board"],
+    "kr_puram_banaswadi_corridor": ["kr puram", "k r puram", "banaswadi"],
+    "hal_airport_road_corridor": ["marathahalli", "murugeshpalya", "hal airport"],
+    "nice_road_mysore_exit": ["kengeri", "bidadi", "nice road"],
+}
+
+BENGALURU_RE = re.compile(r"(?<![a-z])(?:bengaluru|bangalore|b['’]luru|blr)(?![a-z])", re.IGNORECASE)
+BENGALURU_SOURCES = ("reddit.com/r/bangalore", "x.com/")  # every item from these is about the city
+CITY_FALLBACK_MAX_DAYS = 30
+ROUTE_LABEL = "Near your route"
+CITY_LABEL = "Also happening in Bengaluru"  # + " this week" / " (last N days)", see _window
 
 
-def _is_event_type_match(row: sqlite3.Row) -> bool:
-    text = f"{row['title'] or ''} {row['body'] or ''}"
-    return any(pattern.search(text) for pattern in _EVENT_TYPE_PATTERNS)
+def _window(days: int) -> str:
+    return " this week" if days == 7 else f" (last {days} days)"
+
+
+def _text(row: sqlite3.Row) -> str:
+    return re.sub(r"<[^>]+>", " ", f"{row['title'] or ''} {row['body'] or ''}")
+
+
+def _is_event(row: sqlite3.Row) -> bool:
+    text = _text(row)
+    return (bool(_EVENT_RE.search(text) or _EXHIBITION_RE.search(text))
+            and not NOT_EVENT_TITLE.search(row["title"] or "") and not SERVICE_MELA.search(text))
+
+
+def _in_bengaluru(row: sqlite3.Row) -> bool:
+    return any(s in row["source_name"] for s in BENGALURU_SOURCES) or bool(BENGALURU_RE.search(_text(row)))
+
+
+def _route_place(route_name: str, text: str) -> str | None:
+    """The first of this route's keywords/venues the text names, or None."""
+    for name in dict.fromkeys(load_route_keywords(route_name) + ROUTE_VENUES.get(route_name, [])):
+        if re.search(r"(?<![a-z0-9])" + re.escape(name), text, re.IGNORECASE):
+            return name
+    return None
+
+
+def _event_candidates(conn: sqlite3.Connection, since: datetime) -> list[sqlite3.Row]:
+    """Rows published since `since` that read as an event (SQL LIKE prefilter, regex after)."""
+    terms = EVENT_TERMS + ["exhibition"]
+    like = " OR ".join(["LOWER(COALESCE(title, '') || ' ' || COALESCE(body, '')) LIKE ?"] * len(terms))
+    rows = conn.execute(
+        f"SELECT id, source_type, source_name, title, body, url, published_at FROM raw_text_items "
+        f"WHERE published_at >= ? AND ({like})",
+        [since.isoformat(), *[f"%{t}%" for t in terms]],
+    ).fetchall()
+    return [r for r in rows if _is_event(r)]
+
+
+def _dedupe(rows: list[sqlite3.Row]) -> list[sqlite3.Row]:
+    """Newest first, one item per title (e.g. Bengaluru Jatre was posted 8 times)."""
+    seen, out = set(), []
+    for r in sorted(rows, key=lambda r: r["published_at"] or "", reverse=True):
+        key = re.sub(r"\W+", " ", (r["title"] or "").lower()).strip()[:60]
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+    return out
 
 
 def get_nearby_events(
@@ -78,11 +139,22 @@ def get_nearby_events(
     if not is_known_route(route_name):
         raise HTTPException(status_code=404, detail=f"unknown route '{route_name}'")
 
-    keywords = load_route_keywords(route_name)
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    rows = fetch_keyword_matches(conn, keywords, since=since)  # layer 1: location
-    rows = [r for r in rows if _is_event_type_match(r)]  # layer 2: event-type
-    rows = sorted(rows, key=lambda r: r["published_at"] or "", reverse=True)
+    now = datetime.now(timezone.utc)
+    candidates = _event_candidates(conn, now - timedelta(days=max(days, CITY_FALLBACK_MAX_DAYS)))
+    since = (now - timedelta(days=days)).isoformat()
+    in_window = [r for r in candidates if (r["published_at"] or "") >= since]
+
+    venue_of = {r["id"]: place for r in in_window if (place := _route_place(route_name, _text(r)))}
+    rows = [r for r in in_window if r["id"] in venue_of]
+    scope, label, days_used = "route", ROUTE_LABEL, days
+    if not rows:  # never a blank section: fall back to city-wide happenings
+        city = [r for r in candidates if _in_bengaluru(r)]
+        rows = [r for r in city if (r["published_at"] or "") >= since]
+        scope, label = "city", CITY_LABEL + _window(days)
+        if not rows:  # nothing city-wide this week either: look further back, and say so
+            days_used = max(days, CITY_FALLBACK_MAX_DAYS)
+            rows, label = city, CITY_LABEL + _window(days_used)
+    rows = _dedupe(rows)
 
     total = len(rows)
     page = rows[offset : offset + limit]
@@ -97,11 +169,13 @@ def get_nearby_events(
             title=row["title"],
             url=row["url"],
             published_at=row["published_at"],
+            matched_place=venue_of.get(row["id"]),
             traffic_relevant=(probabilities[row["id"]] >= BADGE_THRESHOLD) if row["id"] in probabilities else None,
             traffic_relevance_probability=probabilities.get(row["id"]),
         )
         for row in page
     ]
     return NearbyEventsResponse(
-        route_name=route_name, days=days, total=total, limit=limit, offset=offset, items=items
+        route_name=route_name, days=days_used, total=total, limit=limit, offset=offset, items=items,
+        scope=scope, scope_label=label,
     )

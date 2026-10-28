@@ -8,6 +8,7 @@ const DAYS = 7;
 export default function NearbyEvents({ routeName }) {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
+  const [scope, setScope] = useState(null); // {scope, scope_label, days} from the backend
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -15,12 +16,14 @@ export default function NearbyEvents({ routeName }) {
     let cancelled = false;
     setItems([]);
     setTotal(0);
+    setScope(null);
     setError(null);
     getNearbyEvents(routeName, DAYS, PAGE_SIZE, 0)
       .then((res) => {
         if (cancelled) return;
         setItems(res.items);
         setTotal(res.total);
+        setScope({ scope: res.scope, label: res.scope_label, days: res.days });
       })
       .catch((err) => !cancelled && setError(err.message));
     return () => {
@@ -42,9 +45,14 @@ export default function NearbyEvents({ routeName }) {
 
   return (
     <div className="panel events-feed nearby-events">
-      <h2>Nearby events, last {DAYS}d ({total})</h2>
+      {/* "Near your route" = a venue/place on this route; otherwise the backend falls back
+          to city-wide happenings, labelled as such (nearby_events_service.py) */}
+      <h2>
+        {scope?.label ?? "Nearby events"} ({total})
+      </h2>
+      {scope?.scope === "city" && <p className="events-feed__meta">Nothing found near this route — showing events elsewhere in the city.</p>}
       {items.length === 0 ? (
-        <p>No keyword-matched items near this route in the last {DAYS} days.</p>
+        <p>{scope ? `No events found in the last ${scope.days} days.` : "Loading…"}</p>
       ) : (
         <ul>
           {items.map((e) => (
@@ -62,6 +70,7 @@ export default function NearbyEvents({ routeName }) {
                 {e.traffic_relevant && <span className="badge badge--traffic-relevant">Traffic</span>}
                 <div className="events-feed__meta">
                   {shortSource(e.source_name)} · {(e.published_at ?? "").slice(0, 16).replace("T", " ")}
+                  {e.matched_place && ` · near ${e.matched_place}`}
                 </div>
               </div>
             </li>

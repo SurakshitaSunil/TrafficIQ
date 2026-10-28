@@ -73,6 +73,7 @@ class NearbyEventItem(BaseModel):
     title: str | None = None
     url: str | None = None
     published_at: str | None = None
+    matched_place: str | None = None  # route keyword/venue the item names (route scope only)
     # Model B (Gemma) verdict from the stored event_classifications; None = not classified yet
     traffic_relevant: bool | None = None
     traffic_relevance_probability: float | None = None
@@ -85,6 +86,8 @@ class NearbyEventsResponse(BaseModel):
     limit: int
     offset: int
     items: list[NearbyEventItem]
+    scope: str = "route"  # "route" (venue/place match) | "city" (city-wide fallback)
+    scope_label: str = "Near your route"
 
 
 class PredictionResponse(BaseModel):

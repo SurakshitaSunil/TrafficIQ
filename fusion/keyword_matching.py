@@ -4,11 +4,16 @@ keyword_matching.py — shared "does this raw_text_items row mention this route"
 Used by both fusion_service.py (event-aware prediction adjustment, items published
 earlier on the target's IST day) and backend/services/nearby_events_service.py (the broader Nearby Events
 feed, last N days). Extracted here so both features match on the exact same per-route
-keyword list and the exact same case-insensitive substring rule, instead of two copies
-that could drift apart.
+keyword list and the exact same matching rule, instead of two copies that could drift apart.
+
+Matching rule: case-insensitive, and the keyword must start at a word boundary (nothing
+alphanumeric right before it). Plain substring matching put a Hassan-district village,
+"Akkihebbalu", on the Hebbal routes (fixed 2026-10-29). The end stays open, so
+"Yeshwanthpura" still matches "yeshwanthpur" (BTP advisories use both spellings).
 """
 
 import json
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -32,7 +37,7 @@ def fetch_keyword_matches(
     since: datetime | None = None,
     until: datetime | None = None,
 ) -> list[sqlite3.Row]:
-    """raw_text_items whose title or body contains at least one keyword, case-insensitive,
+    """raw_text_items whose title or body names at least one keyword (see module docstring),
     optionally bounded by published_at >= since and/or published_at <= until."""
     if not keywords:
         return []
@@ -48,7 +53,7 @@ def fetch_keyword_matches(
         where.append("published_at <= ?")
         params.append(until.isoformat())
 
-    return conn.execute(
+    rows = conn.execute(
         f"""
         SELECT id, source_type, source_name, title, body, url, published_at
         FROM raw_text_items
@@ -56,3 +61,6 @@ def fetch_keyword_matches(
         """,
         params,
     ).fetchall()
+    # LIKE above is a substring prefilter; keep only matches that start at a word boundary
+    pattern = re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, keywords)) + ")", re.IGNORECASE)
+    return [r for r in rows if pattern.search(f"{r['title'] or ''} {r['body'] or ''}")]
