@@ -1,8 +1,61 @@
-const BUCKET_LABELS = {
-  day_type_and_hour: "same day-type & hour",
-  hour_only: "same hour, any day-type",
-  route_average: "route-wide average",
-};
+const MAX_CARDS = 3; // lead post first (backend order), then other same-day reports
+
+function timeAgo(iso) {
+  const hours = (Date.now() - Date.parse(iso)) / 3600000;
+  if (!(hours >= 0)) return null;
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min ago`;
+  if (hours < 24) return `${hours.toFixed(1)} hours ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
+function SourceIcon({ type }) {
+  const advisory = type === "twitter" || type === "btp_advisory";
+  return (
+    <span className={`source-card__icon${advisory ? " source-card__icon--advisory" : ""}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {advisory ? (
+          <>
+            <path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z" />
+            <path d="M16 9a3 3 0 0 1 0 6M19 6a7 7 0 0 1 0 12" />
+          </>
+        ) : (
+          <>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M7 9h10M7 13h6" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
+// the whole card is the link to the original post; its text is shown once, in full
+function SourceCard({ event }) {
+  const ago = event.published_at ? timeAgo(event.published_at) : null;
+  const body = (
+    <>
+      <div className="source-card__head">
+        <SourceIcon type={event.source_type} />
+        <span className="source-card__label">{event.source_label}</span>
+        {ago && <span className="source-card__time">{ago}</span>}
+      </div>
+      <p className="source-card__text">{event.text ?? event.title}</p>
+      {event.url && (
+        <span className="source-card__open">
+          {event.source_type === "twitter" ? "View original post on X" : "Read the full article"} ↗
+        </span>
+      )}
+    </>
+  );
+  return event.url ? (
+    <a className="source-card source-card--link" href={event.url} target="_blank" rel="noopener noreferrer">
+      {body}
+    </a>
+  ) : (
+    <div className="source-card">{body}</div>
+  );
+}
 
 const CONFIDENCE_LABELS = {
   low: "Low confidence",
@@ -72,26 +125,25 @@ export default function RoutePrediction({ routeName, date, hour, onDateChange, o
             {CONFIDENCE_LABELS[prediction.confidence] ?? prediction.confidence}
           </span>
 
-          <p className="route-prediction__explanation">
-            {prediction.adjustment_pct > 0 ? `+${prediction.adjustment_pct}% — ` : ""}
-            {prediction.explanation}
-          </p>
-
-          {prediction.forecast_model === "model_a_dae" ? (
-            <p className="route-prediction__meta">
-              Forecast (no events): {prediction.predicted_speed_kmh ?? "—"} km/h,{" "}
-              {prediction.predicted_duration_minutes ?? "—"} min — Model A, {prediction.forecast_horizon_minutes} min
-              after the newest traffic reading (historical average for this slot:{" "}
-              {prediction.historical_average_duration_minutes ?? "—"} min)
-            </p>
-          ) : (
-            <p className="route-prediction__meta">
-              Baseline (no events): {prediction.predicted_speed_kmh ?? "—"} km/h,{" "}
-              {prediction.predicted_duration_minutes ?? "—"} min — {prediction.is_weekend ? "Weekend" : "Weekday"}, hour{" "}
-              {prediction.hour}, based on {BUCKET_LABELS[prediction.bucket_level] ?? prediction.bucket_level} (n=
-              {prediction.sample_size})
-            </p>
-          )}
+          <section className="why">
+            <h3 className="why__title">Why this prediction</h3>
+            <p className="why__summary">{prediction.explanation}</p>
+            {prediction.historical_average_duration_minutes != null && (
+              <p className="why__usual">
+                Usually about {Math.round(prediction.historical_average_duration_minutes)} min at this time on a{" "}
+                {prediction.is_weekend ? "weekend" : "weekday"}.
+              </p>
+            )}
+            {prediction.matched_events.slice(0, MAX_CARDS).map((ev) => (
+              <SourceCard key={ev.id} event={ev} />
+            ))}
+            {prediction.matched_events.length > MAX_CARDS && (
+              <p className="why__more">
+                +{prediction.matched_events.length - MAX_CARDS} more report
+                {prediction.matched_events.length - MAX_CARDS > 1 ? "s" : ""} earlier the same day
+              </p>
+            )}
+          </section>
 
           {prediction.alternate_suggestion && (
             // same congestion_level as the map's line colour (backend guarantees the
@@ -103,22 +155,6 @@ export default function RoutePrediction({ routeName, date, hour, onDateChange, o
               {prediction.alternate_suggestion.predicted_duration_minutes} min vs{" "}
               {prediction.adjusted_duration_minutes ?? prediction.predicted_duration_minutes} min)
             </p>
-          )}
-
-          {prediction.matched_events.length > 0 && (
-            <ul className="route-prediction__events">
-              {prediction.matched_events.map((ev) => (
-                <li key={ev.id}>
-                  <a href={ev.url} target="_blank" rel="noreferrer">
-                    {ev.title}
-                  </a>
-                  <span className="route-prediction__events-date">
-                    {" "}
-                    ({(ev.published_at || "").slice(0, 10)})
-                  </span>
-                </li>
-              ))}
-            </ul>
           )}
         </div>
       )}

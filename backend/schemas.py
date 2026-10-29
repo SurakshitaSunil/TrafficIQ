@@ -56,6 +56,9 @@ class MatchedEvent(BaseModel):
     title: str | None = None
     url: str | None = None
     published_at: str | None = None
+    source_type: str | None = None
+    source_label: str | None = None  # e.g. "Traffic Advisory — Bengaluru Traffic Police"
+    text: str | None = None  # full original post (line breaks kept), shown once on the dashboard
 
 
 class AlternateSuggestion(BaseModel):
@@ -121,13 +124,15 @@ class PredictionResponse(BaseModel):
     model_a_unavailable_reason: str | None = None
     historical_average_duration_minutes: float | None = None  # always present, for comparison
     # Fusion layer (forecast + Model B event detection, see fusion/fusion_service.py);
-    # explanation = which forecast was used + what events were detected and their effect
+    # explanation = one plain-language line for users (no model/file names);
+    # technical_explanation = which forecast was used, the evidence behind the adjustment
     adjustment_pct: float = 0
     adjusted_speed_kmh: float | None = None
     adjusted_duration_minutes: float | None = None
     confidence: str = "n/a"
     explanation: str = ""
-    matched_events: list[MatchedEvent] = []
+    technical_explanation: str = ""
+    matched_events: list[MatchedEvent] = []  # lead post first
     # Alternate time-slot suggestion (Model A buckets only, see prediction_service.py) —
     # offered only when congestion_level is moderate/high, for an hour with a lower level
     alternate_suggestion: AlternateSuggestion | None = None

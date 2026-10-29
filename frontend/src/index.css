@@ -105,11 +105,25 @@ input:focus, select:focus { outline: 2px solid var(--color-accent); outline-offs
 .route-prediction__stat { display: flex; flex-direction: column; }
 .route-prediction__value { font-family: var(--font-heading); font-size: 1.6rem; font-weight: 700; color: var(--color-accent); }
 .route-prediction__label { font-size: 0.78rem; color: var(--color-text-secondary); }
-.route-prediction__meta { flex-basis: 100%; font-size: 0.8rem; color: var(--color-text-secondary); margin: 0.5rem 0 0; }
 .route-prediction__error { color: var(--color-danger); font-size: 0.9rem; }
 .route-prediction__confidence-badge { align-self: center; }
-.route-prediction__explanation { flex-basis: 100%; font-size: 0.9rem; color: var(--color-text-primary); margin: 0.4rem 0 0; }
 .route-prediction__suggestion { flex-basis: 100%; font-size: 0.9rem; color: var(--color-text-primary); background: var(--color-accent-soft); border-left: 3px solid var(--color-accent); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.4rem 0 0; }
-.route-prediction__events { flex-basis: 100%; list-style: none; margin: 0.5rem 0 0; padding: 0; font-size: 0.82rem; }
-.route-prediction__events li { padding: 0.25rem 0; border-top: 1px solid var(--color-card-border); }
-.route-prediction__events-date { color: var(--color-text-secondary); }
+
+/* "Why this prediction": plain summary line, then one clickable card per source post */
+.why { flex-basis: 100%; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.25rem; }
+.why__title { margin: 0; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary); }
+.why__summary { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--color-text-primary); }
+.why__usual { margin: -0.3rem 0 0; font-size: 0.82rem; color: var(--color-text-secondary); }
+.why__more { margin: 0; font-size: 0.8rem; color: var(--color-text-secondary); }
+.source-card { display: block; padding: 0.75rem 0.9rem; border-radius: 10px; background: var(--color-input-bg); border: 1px solid var(--color-card-border); color: var(--color-text-primary); }
+.source-card--link { cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
+.source-card--link:hover { color: var(--color-text-primary); text-decoration: none; border-color: var(--color-link); transform: translateY(-1px); }
+.source-card--link:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
+.source-card__head { display: flex; align-items: center; gap: 0.55rem; }
+.source-card__icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--color-event-icon-bg); color: var(--color-text-primary); }
+.source-card__icon--advisory { background: var(--color-traffic-bg); color: var(--color-traffic-text); }
+.source-card__icon svg { width: 15px; height: 15px; }
+.source-card__label { font-weight: 600; font-size: 0.85rem; }
+.source-card__time { margin-left: auto; flex: none; font-size: 0.78rem; color: var(--color-text-secondary); }
+.source-card__text { margin: 0.55rem 0 0; font-size: 0.9rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.source-card__open { display: inline-block; margin-top: 0.5rem; font-size: 0.8rem; color: var(--color-link); }

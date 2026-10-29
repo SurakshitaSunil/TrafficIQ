@@ -41,6 +41,14 @@ its input. Its test-week errors after X posts (+0.3% vs -2.7% elsewhere) rest on
 route-days and moved the same way after news, so there's no evidence yet for adding a
 bump on top of it. With Model A, events are still named in the explanation, adjustment 0.
 
+EXPLANATION-ONLY SINCE 2026-10-29 (APPLY_EVENT_ADJUSTMENT = False): the end-to-end
+evaluation (evaluation/fusion_eval.py, fusion_evaluation.md) found the bump didn't improve
+accuracy on either path — on the historical average +0.50 min MAE where it fired (95% CI
+-0.26 .. +0.94, 8 route-days, inconclusive), on Model A +0.41 (CI +0.10 .. +0.69, worse).
+So detected events are named and shown, never added to the number. The measured effect
+sizes above stay as the evidence of what such posts typically mean, and as the constants
+to switch back on if more weeks of data ever show the bump helping.
+
 Known limit: Model B doesn't extract an event's own date yet, so a post announcing a
 diversion "this Sunday" counts on the day it was posted, not on Sunday.
 """
@@ -57,10 +65,21 @@ ADVISORY_SOURCES = {"twitter", "btp_advisory"}  # btp_advisory: same BTP advisor
 RECENT_HOURS = 3
 RECENT_ADVISORY_PCT = 6.0
 SAME_DAY_ADVISORY_PCT = 3.5
+APPLY_EVENT_ADJUSTMENT = False  # explanation-only, see module docstring (decided 2026-10-29)
 EXPLANATION_TITLE_CHARS = 90
 EVIDENCE = "evaluation/event_effect.py, 825 route-days of our own data"
 
 SOURCE_LABELS = {"twitter": "X post", "btp_advisory": "BTP advisory", "rss": "news item", "reddit": "Reddit post"}
+
+# dashboard source-card labels (plain language, no handles/feed URLs)
+X_ACCOUNT_LABELS = {
+    "blrcitytraffic": "Traffic Advisory — Bengaluru Traffic Police",
+    "gba_office": "Civic Update — Greater Bengaluru Authority",
+    "bbmpcomm": "Civic Update — BBMP Commissioner",
+    "bbmpswmsplcomm": "Civic Update — BBMP Solid Waste Management",
+}
+NEWS_SITE_LABELS = {"deccanherald": "News — Deccan Herald", "thehindu": "News — The Hindu",
+                    "reddit.com": "Community Post — r/bangalore"}
 
 
 def _text(row) -> str:
@@ -74,6 +93,31 @@ def _short(row) -> str:
     # and the snippet is itself wrapped in “ ”
     t = " ".join(html.unescape(re.sub(r"<[^>]+>|<!--.*?-->", " ", t)).replace('"', "").split()).strip("“” ")
     return t if len(t) <= EXPLANATION_TITLE_CHARS else t[: EXPLANATION_TITLE_CHARS - 1].rstrip() + "…"
+
+
+def _card_label(row) -> str:
+    name = (row["source_name"] or "").lower()
+    if row["source_type"] == "twitter":
+        handle = name.split("x.com/", 1)[-1]
+        return X_ACCOUNT_LABELS.get(handle, f"Post — @{row['source_name'].split('x.com/', 1)[-1]}")
+    if row["source_type"] == "btp_advisory":
+        return X_ACCOUNT_LABELS["blrcitytraffic"]
+    return next((label for key, label in NEWS_SITE_LABELS.items() if key in name), "News")
+
+
+def _full_text(row) -> str:
+    """The post exactly as published, once: X/BTP posts keep their full text and line breaks
+    (Kannada + English parts); news items are their headline (RSS bodies are HTML teasers)."""
+    if row["source_type"] in ADVISORY_SOURCES:
+        t = html.unescape(_raw(row))
+        lines = [" ".join(line.split()) for line in t.splitlines()]
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    t = row["title"] or _raw(row)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>|<!--.*?-->", " ", t)).split())
+
+
+def _raw(row) -> str:
+    return "\n".join(p for p in (row["title"], row["body"]) if p)
 
 
 def _source(row) -> str:
@@ -90,18 +134,22 @@ def _hours_before(target: datetime, row) -> float:
 
 
 def get_event_adjustment(conn: sqlite3.Connection, route_name: str, target_datetime: datetime,
-                         apply_adjustment: bool = True) -> dict:
+                         apply_adjustment: bool = APPLY_EVENT_ADJUSTMENT) -> dict:
     """Detected events for this route on the target's IST day, up to the target time.
 
-    target_datetime must be timezone-aware (IST). apply_adjustment=False (Model A path)
-    keeps the explanation but leaves adjustment_pct at 0 — see module docstring.
+    target_datetime must be timezone-aware (IST). apply_adjustment=False (the default since
+    2026-10-29, and always on the Model A path) keeps the explanation and the detection's
+    confidence but leaves adjustment_pct at 0 — see module docstring.
 
     Returns:
         {
             "adjustment_pct": float,
             "confidence": "n/a" | "low" | "medium",
-            "explanation": str,
-            "matched_events": [{"id", "title", "url", "published_at"}, ...],
+            "event_kind": "recent_advisory" | "same_day_advisory" | "news" | "none",
+            "explanation": technical detail (API/evaluation only; the dashboard shows
+                           prediction_service's plain-language summary instead),
+            "matched_events": [{"id", "title", "url", "published_at", "source_type",
+                                "source_label", "text"}, ...],  # lead post first
         }
     """
     day_start = target_datetime.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -115,7 +163,7 @@ def get_event_adjustment(conn: sqlite3.Connection, route_name: str, target_datet
         matched = []
 
     if not matched:
-        return {"adjustment_pct": 0.0, "confidence": "n/a", "matched_events": [],
+        return {"adjustment_pct": 0.0, "confidence": "n/a", "matched_events": [], "event_kind": "none",
                 "explanation": "No traffic-relevant events detected near this route earlier on this day."}
 
     advisories = [r for r in matched if r["source_type"] in ADVISORY_SOURCES]
@@ -123,14 +171,14 @@ def get_event_adjustment(conn: sqlite3.Connection, route_name: str, target_datet
     news = [r for r in matched if r["source_type"] not in ADVISORY_SOURCES]
 
     if recent:
-        lead, pct, confidence = recent[0], RECENT_ADVISORY_PCT, "medium"
+        lead, pct, confidence, kind = recent[0], RECENT_ADVISORY_PCT, "medium", "recent_advisory"
         why = (f"in the {RECENT_HOURS} h after such posts, travel times on the matching route ran about "
                f"{RECENT_ADVISORY_PCT:g}% above normal")
     elif advisories:
-        lead, pct, confidence = advisories[0], SAME_DAY_ADVISORY_PCT, "low"
+        lead, pct, confidence, kind = advisories[0], SAME_DAY_ADVISORY_PCT, "low", "same_day_advisory"
         why = f"on days with such posts, travel times on the matching route averaged about {SAME_DAY_ADVISORY_PCT:g}% above normal"
     else:
-        lead, pct, confidence = None, 0.0, "n/a"
+        lead, pct, confidence, kind = None, 0.0, "n/a", "news"
         why = None
 
     parts = []
@@ -142,9 +190,10 @@ def get_event_adjustment(conn: sqlite3.Connection, route_name: str, target_datet
         if apply_adjustment:
             parts.append(f"Added +{pct:g}%: {why} ({EVIDENCE}).")
         else:
-            parts.append("Not added on top of this forecast: it already uses live travel times from the last 20 h, "
-                         "which reflect a current incident.")
-            pct, confidence = 0.0, "n/a"
+            # confidence (how strong the detected event is) is kept for the dashboard badge
+            parts.append(f"Shown for context, not added to the number ({why}, {EVIDENCE}; but adding it didn't "
+                         "improve accuracy end-to-end, evaluation/fusion_evaluation.md).")
+            pct = 0.0
         others = len(advisories) - 1
         if others:
             parts.append(f"{others} more official post(s) the same day; several posts don't add more delay in our data.")
@@ -153,12 +202,17 @@ def get_event_adjustment(conn: sqlite3.Connection, route_name: str, target_datet
         parts.append(f"{len(news)} {noun} this area (latest: “{_short(news[0])}”), "
                      "but news mentions haven't measurably changed travel times, so they don't change the number.")
 
+    # lead post first (it's what the numbers are about), then other advisories, then news
+    ordered = ([lead] if lead is not None else []) + [r for r in advisories if r is not lead] + news
     return {
         "adjustment_pct": pct,
         "confidence": confidence,
+        "event_kind": kind,  # recent_advisory | same_day_advisory | news | none
         "explanation": " ".join(parts),
         "matched_events": [
-            {"id": r["id"], "title": r["title"], "url": r["url"], "published_at": r["published_at"]} for r in matched
+            {"id": r["id"], "title": r["title"], "url": r["url"], "published_at": r["published_at"],
+             "source_type": r["source_type"], "source_label": _card_label(r), "text": _full_text(r)}
+            for r in ordered
         ],
     }
 

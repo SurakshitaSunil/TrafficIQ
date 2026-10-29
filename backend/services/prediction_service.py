@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from backend.database.queries import route_durations_sorted
 from backend.schemas import AlternateSuggestion, HorizonForecast, PredictionResponse
 from backend.services.routes_service import is_known_route
-from fusion.fusion_service import get_event_adjustment
+from fusion.fusion_service import APPLY_EVENT_ADJUSTMENT, get_event_adjustment
 from models.prediction.naive_baseline import IST, MIN_SAMPLES_PER_BUCKET, build_speed_buckets, predict_naive
 
 # route_forecaster.py imports its siblings (finetune_routes, pretrain_dae) as top-level modules
@@ -165,6 +165,40 @@ def _model_a_prediction(conn: sqlite3.Connection, route_name: str, target: datet
             "anchor": forecast.anchor}, None, live
 
 
+NORMAL_BAND_PCT = 5  # live forecast within ±5% of the usual time reads as "about normal"
+
+
+def _plain_summary(event: dict, forecast_model: str, duration: float | None, usual: float | None,
+                   is_weekend: bool, hour: int) -> str:
+    """One plain-language line for the dashboard, with no model names or evidence citations
+    (those are in technical_explanation)."""
+    pct = event["adjustment_pct"]
+    kind = event["event_kind"]
+    if kind == "recent_advisory" and pct:
+        line = f"Traffic is about {pct:g}% busier than usual due to a nearby reported incident."
+    elif kind == "same_day_advisory" and pct:
+        line = f"Traffic is about {pct:g}% busier than usual due to a traffic advisory near this route earlier in the day."
+    elif forecast_model == "model_a_dae" and duration and usual:
+        diff = (duration - usual) / usual * 100
+        if abs(diff) < NORMAL_BAND_PCT:
+            line = "Traffic looks about normal for this time of day, based on current road conditions."
+        else:
+            line = (f"Traffic is about {abs(diff):.0f}% {'busier' if diff > 0 else 'lighter'} than usual "
+                    "for this time of day, based on current road conditions.")
+    else:
+        line = f"Expect typical {'weekend' if is_weekend else 'weekday'} traffic for {hour:02d}:00."
+        if kind == "none":
+            line += " No incidents reported near this route so far."
+    # explanation-only fusion (pct == 0): the incident is named, not priced in
+    if kind == "recent_advisory" and not pct:
+        line += " Traffic police reported an incident near this route shortly before this time, which may add delay."
+    elif kind == "same_day_advisory" and not pct:
+        line += " Traffic police reported an incident near this route earlier that day."
+    if kind == "news":
+        line += " A news report mentions this area, but news reports rarely change travel times, so the estimate is unchanged."
+    return line
+
+
 def get_route_prediction(
     conn: sqlite3.Connection, route_name: str, date_str: str, hour: int | None
 ) -> PredictionResponse:
@@ -200,10 +234,12 @@ def get_route_prediction(
                  f"{baseline_duration:g} min. {model_a_reason or 'Model A unavailable.'}")
         model_a = None
 
-    # the measured event effect is relative to the slot's historical normal, so it's only
-    # applied on top of that baseline — see fusion/fusion_service.py's docstring
+    # explanation-only since 2026-10-29 (APPLY_EVENT_ADJUSTMENT); if re-enabled, the measured
+    # effect is relative to the slot's historical normal, so only on top of that baseline —
+    # see fusion/fusion_service.py's docstring
     event_adjustment = get_event_adjustment(conn, route_name, target_datetime,
-                                            apply_adjustment=forecast_model == "historical_average")
+                                            apply_adjustment=APPLY_EVENT_ADJUSTMENT
+                                            and forecast_model == "historical_average")
 
     adjusted_duration_minutes = None
     adjusted_speed_kmh = None
@@ -231,7 +267,9 @@ def get_route_prediction(
         adjusted_duration_minutes=adjusted_duration_minutes,
         adjusted_speed_kmh=adjusted_speed_kmh,
         confidence=event_adjustment["confidence"],
-        explanation=f"{basis} {event_adjustment['explanation']}",
+        explanation=_plain_summary(event_adjustment, forecast_model, baseline_duration, historical_average_minutes,
+                                   baseline["is_weekend"], hour),
+        technical_explanation=f"{basis} {event_adjustment['explanation']}",
         matched_events=event_adjustment["matched_events"],
         alternate_suggestion=alternate_suggestion,
         **congestion,
