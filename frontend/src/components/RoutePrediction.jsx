@@ -74,9 +74,33 @@ const CONGESTION_LABELS = {
 // CONFIDENCE_LABELS above still carries the real display text.
 const CONFIDENCE_CLASS = { low: "low", medium: "medium", high: "high", "n/a": "na" };
 
+function prettyDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// shown instead of a prediction when the date is outside what the app can predict for
+function DateNotice({ date, range, problem }) {
+  const allowed = range.min
+    ? `Pick a date from ${prettyDate(range.min)} (when data collection began) to ${prettyDate(range.max)}.`
+    : `Pick a date up to ${prettyDate(range.max)}.`;
+  const reason = {
+    empty: "Pick a date to see the prediction.",
+    past: `No prediction for ${prettyDate(date)}: that's before TrafficIQ started collecting traffic data, so it's outside the range it can predict for.`,
+    future: `No prediction for ${prettyDate(date)}: that's too far ahead. TrafficIQ predicts up to ${range.daysAhead} days out, from the traffic patterns it has collected, so this date is outside the range it can predict for.`,
+  }[problem.kind];
+  return (
+    <p className="route-prediction__notice" role="alert">
+      {reason} {problem.kind !== "empty" && allowed}
+    </p>
+  );
+}
+
 // date/hour and the fetched prediction live in DashboardPage, so RouteNavigation's map
 // colour always matches the numbers shown here.
-export default function RoutePrediction({ routeName, date, hour, onDateChange, onHourChange, prediction, error }) {
+export default function RoutePrediction({
+  routeName, date, hour, onDateChange, onHourChange, prediction, error, dateRange, dateProblem,
+}) {
   if (!routeName) return null;
 
   return (
@@ -87,7 +111,14 @@ export default function RoutePrediction({ routeName, date, hour, onDateChange, o
       <div className="route-prediction__controls">
         <label className="field">
           Date
-          <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
+          <input
+            type="date"
+            value={date}
+            min={dateRange.min ?? undefined}
+            max={dateRange.max}
+            aria-invalid={dateProblem ? "true" : undefined}
+            onChange={(e) => onDateChange(e.target.value)}
+          />
         </label>
         <label className="field">
           Hour
@@ -101,9 +132,11 @@ export default function RoutePrediction({ routeName, date, hour, onDateChange, o
         </label>
       </div>
 
+      {dateProblem && <DateNotice date={date} range={dateRange} problem={dateProblem} />}
+
       {error && <p className="route-prediction__error">Prediction unavailable: {error}</p>}
 
-      {!error && !prediction && <p>Loading prediction…</p>}
+      {!dateProblem && !error && !prediction && <p>Loading prediction…</p>}
 
       {!error && prediction && (
         <div className="route-prediction__result">

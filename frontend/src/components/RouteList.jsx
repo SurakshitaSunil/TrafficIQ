@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { getRoutes } from "../api/client.js";
+import useRetryingFetch from "../lib/useRetryingFetch.js";
 
 function statusClass(status, speed) {
   if (status !== "ok") return "route-select__current--error";
@@ -8,14 +8,10 @@ function statusClass(status, speed) {
 }
 
 export default function RouteList({ selectedRoute, onSelectRoute }) {
-  const [routes, setRoutes] = useState([]);
-  const [error, setError] = useState(null);
+  const { data, error } = useRetryingFetch(getRoutes);
+  const routes = data ?? [];
 
-  useEffect(() => {
-    getRoutes().then(setRoutes).catch((err) => setError(err.message));
-  }, []);
-
-  if (error) return <div className="panel">Routes unavailable: {error}</div>;
+  if (!data && error) return <div className="panel">Routes unavailable: {error} — retrying automatically…</div>;
 
   const current = routes.find((r) => r.name === selectedRoute);
 

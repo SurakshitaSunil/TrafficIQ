@@ -106,6 +106,11 @@ input:focus, select:focus { outline: 2px solid var(--color-accent); outline-offs
 .route-prediction__value { font-family: var(--font-heading); font-size: 1.6rem; font-weight: 700; color: var(--color-accent); }
 .route-prediction__label { font-size: 0.78rem; color: var(--color-text-secondary); }
 .route-prediction__error { color: var(--color-danger); font-size: 0.9rem; }
+.route-prediction__notice {
+  margin: 0.75rem 0 0; padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.88rem; line-height: 1.45;
+  border: 1px solid var(--color-warning); border-left-width: 4px; background: var(--color-input-bg); color: var(--color-text-primary);
+}
+.route-prediction__controls input[aria-invalid="true"] { border-color: var(--color-warning); }
 .route-prediction__confidence-badge { align-self: center; }
 .route-prediction__suggestion { flex-basis: 100%; font-size: 0.9rem; color: var(--color-text-primary); background: var(--color-accent-soft); border-left: 3px solid var(--color-accent); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.4rem 0 0; }
 
