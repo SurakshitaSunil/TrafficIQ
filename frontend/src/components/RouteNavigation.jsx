@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { cssVar } from "../theme/cssVar.js";
 
@@ -35,6 +36,61 @@ function FitToRoute({ coords }) {
   useEffect(() => {
     if (coords?.length) map.fitBounds(coords, { padding: [28, 28] });
   }, [map, coords]);
+  return null;
+}
+
+const EXPAND_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg>';
+const COLLAPSE_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z"/></svg>';
+
+// Fullscreen toggle as a standard Leaflet control (same approach as the leaflet.fullscreen
+// plugin): the browser Fullscreen API on the map container, so Escape exits it natively.
+function FullscreenControl({ coords }) {
+  const map = useMap();
+  const coordsRef = useRef(coords);
+  coordsRef.current = coords;
+  useEffect(() => {
+    const container = map.getContainer();
+    if (!container.requestFullscreen) return; // browser without the Fullscreen API: no button
+    let button;
+    const control = L.control({ position: "topright" });
+    control.onAdd = () => {
+      const bar = L.DomUtil.create("div", "leaflet-bar leaflet-control");
+      button = L.DomUtil.create("a", "route-navigation__fullscreen", bar);
+      button.href = "#";
+      button.setAttribute("role", "button");
+      L.DomEvent.disableClickPropagation(bar);
+      L.DomEvent.on(button, "click", (e) => {
+        L.DomEvent.preventDefault(e);
+        if (document.fullscreenElement === container) document.exitFullscreen();
+        else container.requestFullscreen();
+      });
+      return bar;
+    };
+    const sync = () => {
+      const on = document.fullscreenElement === container;
+      button.innerHTML = on ? COLLAPSE_ICON : EXPAND_ICON;
+      button.title = on ? "Exit full screen (Esc)" : "View full screen";
+      button.setAttribute("aria-label", button.title);
+      // the container changed size: once the browser has laid it out, re-measure and re-fit the route
+      requestAnimationFrame(() => {
+        map.invalidateSize();
+        if (coordsRef.current?.length) map.fitBounds(coordsRef.current, { padding: [28, 28] });
+      });
+    };
+    // the browser exits on Escape itself; this covers cases where the key reaches the page instead
+    const onKey = (e) => e.key === "Escape" && document.fullscreenElement === container && document.exitFullscreen();
+    control.addTo(map);
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("keydown", onKey);
+      control.remove();
+    };
+  }, [map]);
   return null;
 }
 
@@ -79,6 +135,7 @@ export default function RouteNavigation({ routeName, prediction, date, hour }) {
       <div className="route-navigation__map">
         <MapContainer center={BENGALURU_CENTER} zoom={12} scrollWheelZoom={false} style={{ height: "100%" }}>
           <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} />
+          <FullscreenControl coords={route?.coords} />
           {route && (
             <>
               <FitToRoute coords={route.coords} />
