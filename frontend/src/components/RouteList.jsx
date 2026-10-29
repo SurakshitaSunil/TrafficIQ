@@ -1,6 +1,20 @@
 import { getRoutes } from "../api/client.js";
 import useRetryingFetch from "../lib/useRetryingFetch.js";
 
+// trailing city/district/state parts of a config address ("Kengeri, Bengaluru" -> "Kengeri");
+// display only: the option value stays the route key used for every request
+const TRAILING_AREA = /(?:,\s*(?:bengaluru(?: urban| rural)?|bangalore|ramanagara|ramanagaram|karnataka|india))+\s*$/i;
+
+function placeName(address) {
+  return (address ?? "").replace(TRAILING_AREA, "").trim();
+}
+
+function routeLabel(route) {
+  const from = placeName(route.origin);
+  const to = placeName(route.destination);
+  return from && to ? `${from} → ${to}` : route.name;
+}
+
 function statusClass(status, speed) {
   if (status !== "ok") return "route-select__current--error";
   if (speed != null && speed < 10) return "route-select__current--suspect";
@@ -25,7 +39,7 @@ export default function RouteList({ selectedRoute, onSelectRoute }) {
           </option>
           {routes.map((r) => (
             <option key={r.name} value={r.name}>
-              {r.name}
+              {routeLabel(r)}
             </option>
           ))}
         </select>
