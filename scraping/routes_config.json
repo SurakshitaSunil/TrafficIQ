@@ -29,7 +29,7 @@
       "name": "hebbal_airport_road_corridor",
       "origin": "Hebbal Flyover, Bengaluru",
       "destination": "Kempegowda International Airport, Bengaluru",
-      "keywords": ["hebbal", "kempegowda airport", "bengaluru airport", "airport road"],
+      "keywords": ["hebbal", "kempegowda airport", "bengaluru airport", "airport road", "kogilu", "yelahanka"],
       "origin_latlng": [13.040858, 77.5898],
       "destination_latlng": [13.197605, 77.707486]
     },
