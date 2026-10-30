@@ -402,6 +402,12 @@ fusion effects re-measured on pre-evaluation data (27,313 readings): recent X po
 - The measured constants are kept, so the adjustment can be switched back on if more data shows it helping.
 - This is an honest negative result, measured on data the models never saw.
 
+> **Note: two sets of fusion numbers, and why they don't conflict.** `fusion_service.py` holds +6% / +3.5%; `fusion_eval.py` prints +4.46% / +4.59%. They measure the same effect on different data:
+> - **+6% / +3.5%** come from `event_effect.py` over all collected weeks (825 route-days).
+> - **+4.46% / +4.59%** are re-measured by `fusion_eval.py` on the weeks *before* its evaluation period only, so the evaluation doesn't test numbers fitted on its own test data. The evaluation ran both sets and they gave the same picture: no accuracy gain.
+>
+> With `APPLY_EVENT_ADJUSTMENT = False`, **neither set changes any prediction**: `adjustment_pct` is always 0 and the predicted and adjusted times are identical (checked live on 30 Oct: Silk Board 28 Oct 10:00 → 18.2 / 18.2 min; Hebbal–Airport 30 Oct 11:00 → 33.4 / 33.4 min). The only place +6% / +3.5% still appears is the `technical_explanation` text, quoted as the historical measurement ("travel times … ran about 6% above normal") with a note that it isn't added. The constants were deliberately left unchanged; re-tune them only if the adjustment is ever switched back on.
+
 ### Stage 5 — Backend and dashboard (`backend/`, `frontend/`)
 
 **Show:**

@@ -251,6 +251,7 @@ def run() -> None:
     conn = init_db()
     succeeded = 0
     failed: list[str] = []
+    reasons: list[str] = []  # "@handle: error", carried into the exception so collection.log keeps it
     print(f"[{datetime.now().isoformat(timespec='seconds')}] fetching {len(accounts)} X account(s)...")
     try:
         with sync_playwright() as p:
@@ -270,6 +271,7 @@ def run() -> None:
                     except Exception as e:
                         print(f"  !!  @{handle:<25} failed — {e}")
                         failed.append(handle)
+                        reasons.append(f"@{handle}: {str(e).splitlines()[0][:160] if str(e) else type(e).__name__}")
                     if i < len(accounts) - 1:
                         time.sleep(random.uniform(*DELAY_BETWEEN_ACCOUNTS_SEC))
             finally:
@@ -278,13 +280,14 @@ def run() -> None:
         conn.close()
     if succeeded == 0:
         # The per-account lines above are lost under pythonw; raising puts this in collection.log
-        raise RuntimeError(f"all {len(accounts)} X accounts failed — no posts fetched this run")
+        raise RuntimeError(f"all {len(accounts)} X accounts failed — no posts fetched this run. "
+                           f"Reasons: {'; '.join(reasons)}")
     missing = [h for h in REQUIRED_ACCOUNTS if h in failed]
     if missing:
         # the other accounts' posts are already saved; failing the run is what makes the
         # scheduler count it toward the desktop alert (x_status.py)
         raise RuntimeError(f"required X account(s) failed: {', '.join('@' + h for h in missing)} "
-                           f"({succeeded} other account(s) fetched OK)")
+                           f"({succeeded} other account(s) fetched OK). Reasons: {'; '.join(reasons)}")
     print("done.\n")
 
 
