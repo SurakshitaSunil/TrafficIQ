@@ -46,6 +46,10 @@ STATUS_REFRESH_S = 65  # AppHeader re-polls /api/status every 60 s
 ADVISORY_CASE = ("silk_board_to_ecity", "2026-10-28", 10)  # a stored @blrcitytraffic advisory, 1.8 h before 10:00
 STALE_ROUTE = "hal_airport_road_corridor"
 CONTROL_ROUTE = "silk_board_to_ecity"
+# collected and served by the API (15 routes) but not offered in the dropdown — mirror of
+# HIDDEN_ROUTES in frontend/src/components/RouteList.jsx; keep the two in sync
+HIDDEN_ROUTES = {"palace_grounds_corridor", "kanteerava_stadium_corridor", "iskcon_janmashtami_corridor"}
+CONFIGURED_ROUTES, DASHBOARD_ROUTES = 15, 12
 CONFIDENCE_LABELS = {"low": "Low confidence", "medium": "Medium confidence", "high": "High confidence", "n/a": "No events"}
 LEVEL_LABELS = {"low": "Low congestion", "moderate": "Moderate congestion", "high": "High congestion", "unknown": "No prediction"}
 
@@ -69,6 +73,11 @@ def check(cond, msg):
 
 
 # ---------- helpers ----------
+
+def dashboard_routes():
+    """The API's routes minus the hidden ones: what the route dropdown should offer."""
+    return [r for r in api("/api/routes") if r["name"] not in HIDDEN_ROUTES]
+
 
 def api(path, base=LIVE_API):
     with urllib.request.urlopen(base + path, timeout=60) as r:
@@ -202,18 +211,22 @@ class TestBackend:
 
 @case("P01", "Positive", "Dashboard loads with today's date and the current hour",
       ["Open http://localhost:5173/", "Look at the header and the route selector"],
-      "Header shows TrafficIQ and live collection status; route selector lists all 15 configured routes")
+      "Header shows TrafficIQ and live collection status; route selector lists the 12 dashboard routes (15 collected, 3 hidden)")
 def t_p01(ctx):
     page = open_dashboard(ctx)
     expect(page.locator(".app-header h1")).to_have_text("TrafficIQ")
     expect(page.locator(".collection-status")).to_contain_text("Routes: live", timeout=TIMEOUT_MS)
-    routes = api("/api/routes")
-    expect(page.locator(".route-select select option:not([disabled])")).to_have_count(len(routes), timeout=TIMEOUT_MS)
-    check(len(routes) == 15, f"expected 15 configured routes, API has {len(routes)}")
+    collected, shown = api("/api/routes"), dashboard_routes()
+    check(len(collected) == CONFIGURED_ROUTES, f"expected {CONFIGURED_ROUTES} configured routes, API has {len(collected)}")
+    check(len(shown) == DASHBOARD_ROUTES, f"expected {DASHBOARD_ROUTES} dashboard routes, got {len(shown)}")
+    options = page.locator(".route-select select option:not([disabled])")
+    expect(options).to_have_count(DASHBOARD_ROUTES, timeout=TIMEOUT_MS)
+    values = [options.nth(i).get_attribute("value") for i in range(options.count())]
+    check(values == [r["name"] for r in shown], f"dropdown {values} != API order minus hidden")
     select_route(page, CONTROL_ROUTE)
     expect(page.locator(".route-prediction input[type=date]")).to_have_value(today())
     expect(page.locator(".route-prediction select")).to_have_value(str(datetime.now(IST).hour))
-    return f"15 routes listed, default slot {today()} {datetime.now(IST).hour:02d}:00", shot(page, "P01")
+    return f"{DASHBOARD_ROUTES} routes listed (API {CONFIGURED_ROUTES}, {len(HIDDEN_ROUTES)} hidden), default slot {today()} {datetime.now(IST).hour:02d}:00", shot(page, "P01")
 
 
 @case("P02", "Positive", "Selecting a route shows every dashboard panel",
@@ -490,7 +503,7 @@ def t_n08(ctx, backend):
             expect(page.locator(".why__summary")).to_be_visible(timeout=TIMEOUT_MS)
         actual = (f"while down: 'Routes unavailable … retrying automatically'; after restart: header live, "
                   f"route list recovered without reload={routes_ok} ({n_routes} routes), prediction loads")
-        check(routes_ok and n_routes == 15, actual)
+        check(routes_ok and n_routes == DASHBOARD_ROUTES, actual)
         return actual, name
     finally:
         backend.stop()
@@ -612,20 +625,20 @@ def t_d01(ctx):
     return f"pixels: {s['observed']} observed, {s['typical']} typical, {s['forecast']} forecast; windows {hours} OK", shot(page, "D01")
 
 
-@case("D02", "Dashboard", "Nearby Events is never blank (all 15 routes)",
-      ["Select each of the 15 routes in turn", "Look at Nearby Events each time"],
+@case("D02", "Dashboard", "Nearby Events is never blank (all 12 dashboard routes)",
+      ["Select each of the 12 routes in the dropdown in turn", "Look at Nearby Events each time"],
       "Every route shows a heading ('Near your route' or 'Also happening in Bengaluru this week') with at least one event")
 def t_d02(ctx):
     page = open_dashboard(ctx)
     rows = []
-    for r in api("/api/routes"):
+    for r in dashboard_routes():
         select_route(page, r["name"])
         res = api(f"/api/routes/{r['name']}/nearby-events?days=7")
         expect(page.locator(".nearby-events h2")).to_have_text(f"{res['scope_label']} ({res['total']})", timeout=TIMEOUT_MS)
         n = page.locator(".nearby-events li").count()
         check(n >= 1, f"{r['name']}: blank Nearby Events")
         rows.append(f"{r['name']}: {res['scope']} {n}")
-    return f"15/15 non-blank ({sum('city' in x for x in rows)} city-wide, {sum(' route ' in x for x in rows)} near route)", shot(page, "D02", page.locator(".nearby-events"))
+    return f"{len(rows)}/{DASHBOARD_ROUTES} non-blank ({sum('city' in x for x in rows)} city-wide, {sum(' route ' in x for x in rows)} near route)", shot(page, "D02", page.locator(".nearby-events"))
 
 
 @case("D03", "Dashboard", "Clicking a source card opens the original post",

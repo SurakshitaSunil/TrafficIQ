@@ -15,7 +15,7 @@ Every test case was run against the live application. The tests passed only when
 | Test tool | Playwright 1.47 (Python), driving a real Chromium browser |
 | Browser settings | Chromium, 1400 × 1000 window, time zone Asia/Kolkata (IST) |
 | Platform | Windows 11 laptop (the project's deployment machine) |
-| Final test run | 29 Oct 2026, 16:38 IST |
+| Final test run | 29 Oct 2026, 16:38 IST; re-run 31 Oct 2026, 20:32 IST after 3 routes were hidden from the dropdown (24 of 24 passed) |
 
 ## 3. Test approach
 
@@ -48,7 +48,7 @@ The first run found three defects (Section 6). All three were fixed and every te
 
 | Test ID | Test case | Test steps | Expected result | Actual result | Status |
 |---|---|---|---|---|---|
-| TC-P01 | Dashboard loads with sensible defaults | 1. Open the dashboard | Header shows "TrafficIQ" and the collection status; route list has all 15 routes; date is today and hour is the current hour | 15 routes listed; defaults 29-10-2026, 16:00 | Pass |
+| TC-P01 | Dashboard loads with sensible defaults | 1. Open the dashboard | Header shows "TrafficIQ" and the collection status; route list has the 12 dashboard routes (15 collected, 3 hidden); date is today and hour is the current hour | 12 routes listed (API 15, 3 hidden); defaults 31-10-2026, 20:00 | Pass |
 | TC-P02 | Selecting a route shows all panels | 1. Open the dashboard<br>2. Select route `silk_board_to_ecity` | Current reading ("Now: …"), history chart, predicted travel time, route map and Nearby Events all appear | All five panels displayed | Pass |
 | TC-P03 | Valid date and hour give the correct prediction | 1. Select `silk_board_to_ecity`<br>2. Choose today and the next hour | Speed, duration, confidence badge and summary match the backend's prediction; summary says it is based on current road conditions | 17:00 → 20.2 min, 32 km/h, "No events"; matches the backend | Pass |
 | TC-P04 | Explanation and source card for a police advisory | 1. Select `silk_board_to_ecity`<br>2. Choose 28-10-2026, 10:00 | Plain-language summary mentions the incident; one source card "Traffic Advisory — Bengaluru Traffic Police" with the time since posting; full Kannada + English text, shown once, not cut off | "Expect typical weekday traffic for 10:00. Traffic police reported an incident near this route shortly before this time, which may add delay." Card shown once, "1 day ago", full text | Pass |
@@ -67,7 +67,7 @@ The first run found three defects (Section 6). All three were fixed and every te
 | TC-N05 | Route with no recent data | 1. On the test backend, remove the last 2 hours of readings for `hal_airport_road_corridor`<br>2. Select it; choose today, current hour | Prediction still shown, using typical traffic for that hour ("Expect typical … traffic"); no live forecast line on the chart; other routes still use the live forecast | "Expect typical weekday traffic for 16:00 …"; chart notes no live forecast line; other route still uses the live model | Pass |
 | TC-N06 | Backend unreachable when the page opens | 1. Stop the test backend<br>2. Open the dashboard | Clear "Backend unreachable" and "Routes unavailable" messages, not a blank or broken page | Header: "Backend unreachable"; panel: "Routes unavailable: Failed to fetch — retrying automatically…" | Pass |
 | TC-N07 | Backend briefly unreachable during use | 1. Use the dashboard normally<br>2. Stop the backend; change the hour<br>3. Restart the backend; change the hour again | While down: prediction error and "Backend unreachable" in the header within a minute. After restart: prediction and header return without reloading the page | As expected; chart, map and events stayed usable during the outage | Pass |
-| TC-N08 | Backend down at page load, then back | 1. Open the dashboard with the backend stopped<br>2. Start the backend<br>3. Wait about a minute without reloading | Dashboard recovers by itself: header returns to live and the route list loads | Header recovered; route list loaded all 15 routes without a reload; prediction loads | Pass (failed in first run, fixed — see D-02) |
+| TC-N08 | Backend down at page load, then back | 1. Open the dashboard with the backend stopped<br>2. Start the backend<br>3. Wait about a minute without reloading | Dashboard recovers by itself: header returns to live and the route list loads | Header recovered; route list loaded all 12 dashboard routes without a reload; prediction loads | Pass (failed in first run, fixed — see D-02) |
 | TC-N09 | Model A window: last hour inside | 1. Note the live forecast window (newest reading + 4 h: 16:20–20:20)<br>2. Choose today, 20:00 | Live forecast used ("… based on current road conditions") | 20:00 → live model: "Traffic is about 12% busier than usual for this time of day, based on current road conditions" | Pass |
 | TC-N10 | Model A window: first hour after | 1. Same window<br>2. Choose today, 21:00 | Falls back to the typical-traffic estimate ("Expect typical … traffic for 21:00") | 21:00 → typical-traffic estimate | Pass |
 | TC-N11 | Model A window: hour before the newest reading | 1. Same window<br>2. Choose today, 15:00 | Falls back to the typical-traffic estimate (the live model only forecasts forward) | 15:00 → typical-traffic estimate | Pass |
@@ -79,7 +79,7 @@ The first run found three defects (Section 6). All three were fixed and every te
 | Test ID | Test case | Test steps | Expected result | Actual result | Status |
 |---|---|---|---|---|---|
 | TC-D01 | History chart displays correctly | 1. Select a route (today, current hour)<br>2. Switch between 24h, 7d and 72h | Observed readings, typical-traffic line and live forecast line are all drawn; caption gives the selected time's minutes; each button reloads that period | All three lines drawn (checked by pixel colour); all three periods reload | Pass |
-| TC-D02 | Nearby Events is never blank | 1. Select each of the 15 routes in turn | Every route shows a heading and at least one event | 15 of 15 routes non-blank | Pass |
+| TC-D02 | Nearby Events is never blank | 1. Select each of the 12 dashboard routes in turn | Every route shows a heading and at least one event | 12 of 12 routes non-blank | Pass |
 | TC-D03 | Source card opens the original post | 1. Select `silk_board_to_ecity`, 28-10-2026, 10:00<br>2. Click the advisory card | The original X post opens in a new tab; the dashboard tab is unchanged | New tab → `x.com/blrcitytraffic/status/2115273008311115783` | Pass |
 | TC-D04 | Header shows collection status | 1. Open the dashboard | "Routes: live, updated N min ago" and the last X fetch time, matching the backend's status | "Routes: live, updated 16 min ago \| X: last fetch 3 h ago" | Pass |
 

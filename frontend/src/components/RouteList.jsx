@@ -5,6 +5,10 @@ import useRetryingFetch from "../lib/useRetryingFetch.js";
 // display only: the option value stays the route key used for every request
 const TRAILING_AREA = /(?:,\s*(?:bengaluru(?: urban| rural)?|bangalore|ramanagara|ramanagaram|karnataka|india))+\s*$/i;
 
+// still collected by the scheduler (Model A uses all 15 routes as neighbour inputs), but not offered
+// in the dropdown: too few traffic-event posts ever name them (route audit, 31 Oct 2026)
+const HIDDEN_ROUTES = new Set(["palace_grounds_corridor", "kanteerava_stadium_corridor", "iskcon_janmashtami_corridor"]);
+
 function placeName(address) {
   return (address ?? "").replace(TRAILING_AREA, "").trim();
 }
@@ -23,7 +27,7 @@ function statusClass(status, speed) {
 
 export default function RouteList({ selectedRoute, onSelectRoute }) {
   const { data, error } = useRetryingFetch(getRoutes);
-  const routes = data ?? [];
+  const routes = (data ?? []).filter((r) => !HIDDEN_ROUTES.has(r.name));
 
   if (!data && error) return <div className="panel">Routes unavailable: {error} — retrying automatically…</div>;
 
