@@ -58,7 +58,15 @@ SCROLLS_PER_ACCOUNT = 2            # ~20-30 posts; keep small — every request 
 SCROLL_PAUSE_MS = 2500
 DELAY_BETWEEN_ACCOUNTS_SEC = (8, 15)  # randomized, so requests don't land on a fixed beat
 
-TWEET_SELECTOR = 'article[data-testid="tweet"]'
+# Since ~2026-12-10 x.com serves a rebuilt page: posts are `div[role=article] > article` with
+# no data-testid markers and no <time> tags; the post text sits in an element whose id ends in
+# "-text" and the timestamp link's id ends in "-time". The old selector is kept in case X still
+# serves the previous markup to some sessions.
+TWEET_SELECTOR = 'article[data-testid="tweet"], div[role="article"] > article'
+# X answers Playwright's bundled Chromium (129, from 2024) with HTTP 403 and a blank page since
+# ~2026-12-09; the locally installed Google Chrome loads normally. Falls back to the bundled
+# browser if Chrome isn't installed.
+BROWSER_CHANNEL = "chrome"
 ALL_VIEW_WAIT_MS = 25_000
 SEARCH_WAIT_MS = 25_000
 # The account fusion's event adjustment depends on (BTP advisories). If it fails, the run
@@ -71,8 +79,8 @@ STATUS_ID_PATTERN = re.compile(r"/status/(\d+)")
 EXTRACT_JS = """
 els => els.map(a => {
     const time = a.querySelector('time');
-    const link = time ? time.closest('a') : a.querySelector('a[href*="/status/"]');
-    const text = a.querySelector('[data-testid="tweetText"]');
+    const link = (time && time.closest('a')) || a.querySelector('a[id$="-time"]') || a.querySelector('a[href*="/status/"]');
+    const text = a.querySelector('[data-testid="tweetText"]') || a.querySelector('[id$="-text"]');
     return {
         text: text ? text.innerText.trim() : '',
         href: link ? link.href : null,
@@ -206,18 +214,26 @@ def fetch_account(page, handle: str) -> list[dict]:
     return list(by_key.values())
 
 
+def snowflake_time(status_id: str) -> str:
+    """Publish time encoded in an X status id (ms since X's epoch in the bits above 22),
+    in the same format as the old <time datetime> attribute, e.g. 2026-12-10T14:57:29.474Z."""
+    ms = (int(status_id) >> 22) + 1288834974657
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{ms % 1000:03d}Z"
+
+
 def to_row(raw: dict) -> dict:
     m = STATUS_ID_PATTERN.search(raw["href"] or "")
     if m:
         external_id = f"x:{m.group(1)}"
     else:
         external_id = "x:sha256:" + hashlib.sha256(raw["text"].encode("utf-8")).hexdigest()
+    published = raw["datetime"] or (snowflake_time(m.group(1)) if m else None)  # new markup has no <time>
     return {
         "external_id": external_id,
         "title": raw["text"],
         "body": "",
         "url": raw["href"] or "",
-        "published_at": raw["datetime"],
+        "published_at": published,
     }
 
 
@@ -255,7 +271,10 @@ def run() -> None:
     print(f"[{datetime.now().isoformat(timespec='seconds')}] fetching {len(accounts)} X account(s)...")
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=HEADLESS)
+            try:
+                browser = p.chromium.launch(headless=HEADLESS, channel=BROWSER_CHANNEL)
+            except Exception:
+                browser = p.chromium.launch(headless=HEADLESS)  # Chrome not installed: bundled Chromium
             context = browser.new_context(user_agent=browser_user_agent(browser), viewport={"width": 1280, "height": 900})
             context.add_cookies(cookies)
             page = context.new_page()
