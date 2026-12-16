@@ -142,7 +142,7 @@ export default function RoutePrediction({
         <div className="route-prediction__result">
           <div className="route-prediction__stat">
             <span className="route-prediction__value">{prediction.adjusted_speed_kmh ?? prediction.predicted_speed_kmh ?? "—"} km/h</span>
-            <span className="route-prediction__label">predicted speed (event-adjusted)</span>
+            <span className="route-prediction__label">predicted speed</span>
           </div>
           <div className="route-prediction__stat">
             <span className="route-prediction__value">

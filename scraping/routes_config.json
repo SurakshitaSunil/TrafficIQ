@@ -5,7 +5,7 @@
       "name": "silk_board_to_ecity",
       "origin": "Silk Board Junction, Bengaluru",
       "destination": "Electronic City, Bengaluru",
-      "keywords": ["silk board", "electronic city", "electronics city", "hosur road"],
+      "keywords": ["silk board", "electronic city", "electronics city", "hosur road", "hosa road"],
       "origin_latlng": [12.915979, 77.623947],
       "destination_latlng": [12.84876, 77.648253]
     },
@@ -13,7 +13,7 @@
       "name": "kr_puram_banaswadi_corridor",
       "origin": "KR Puram, Bengaluru",
       "destination": "Banaswadi, Bengaluru",
-      "keywords": ["kr puram", "k r puram", "banaswadi"],
+      "keywords": ["kr puram", "k r puram", "kr pura", "k r pura", "banaswadi", "tin factory", "old madras road"],
       "origin_latlng": [13.007516, 77.695935],
       "destination_latlng": [13.014162, 77.651854]
     },
@@ -77,7 +77,7 @@
       "name": "biec_exhibition_corridor",
       "origin": "Yeshwanthpur, Bengaluru",
       "destination": "Bangalore International Exhibition Centre, Tumkur Road, Bengaluru",
-      "keywords": ["yeshwanthpur", "biec", "bangalore international exhibition centre", "tumkur road"],
+      "keywords": ["yeshwanthpur", "biec", "bangalore international exhibition centre", "tumkur road", "peenya", "goraguntepalya", "gorguntepalya", "dasarahalli"],
       "origin_latlng": [13.017694, 77.555501],
       "destination_latlng": [13.057318, 77.473549]
     },
