@@ -1,7 +1,7 @@
 """
 naive_baseline.py — Model A's naive historical-average baseline.
 
-Per the project's evaluation plan (see CLAUDE.md, "Standing decisions"), this is not
+Per the project's evaluation plan, this is not
 optional scaffolding — it is the comparison point every later Model A iteration
 (pretrained on PeMS/METR-LA, fine-tuned on route_observations) has to beat on
 MAE/RMSE/MAPE. It ships as a plain function, not a trained artifact: there's nothing

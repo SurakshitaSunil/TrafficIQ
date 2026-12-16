@@ -5,12 +5,12 @@ forecast into one explainable prediction: the event adjustment plus a plain-lang
 
 Lives in fusion/ rather than models/event_detection/ — this is the project's
 designated "combine Model A + Model B into one explainable prediction" stage per
-CLAUDE.md's architecture, not part of Model B itself.
+the project's architecture, not part of Model B itself.
 
 Event detection = raw_text_items matching a route's keywords (fusion/keyword_matching.py,
 shared with the Nearby Events feed) that the TF-IDF classifier (fusion/classifier.py)
 marks traffic-relevant. Fusion deliberately stays on TF-IDF, not Gemma — see
-fusion/classifier.py and CLAUDE.md (decided 2026-10-28 on the validation-split sweep).
+fusion/classifier.py (decided 2026-10-28 on the validation-split sweep).
 Nearby Events badges any keyword match from Gemma's stored probabilities; this module
 only cares about traffic-disrupting events.
 

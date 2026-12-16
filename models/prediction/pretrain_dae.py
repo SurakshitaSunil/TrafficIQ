@@ -4,7 +4,7 @@ pretrain_dae.py — Model A pretraining on METR-LA (roadmap Step 4).
 Implements the architecture of Paper 1 (Modi, Bhattacharya & Basak, "Multistep traffic
 speed prediction: A deep learning based approach using latent space mapping considering
 spatio-temporal dependencies", arXiv:2111.02115) on the public METR-LA loop-detector
-dataset. Per CLAUDE.md's standing decisions, METR-LA is used ONLY to pretrain the
+dataset. By design, METR-LA is used ONLY to pretrain the
 architecture on general temporal/spatial traffic structure — it is never presented as
 India-representative. The Indian signal comes later, from fine-tuning on
 route_observations (Step 5).

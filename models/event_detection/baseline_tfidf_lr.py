@@ -1,7 +1,7 @@
 """
 baseline_tfidf_lr.py — TF-IDF + Logistic Regression traffic-relevance classifier.
 
-FIRST-PASS PROTOTYPE, NOT MODEL B. Per CLAUDE.md, the project's actual event-detection
+FIRST-PASS PROTOTYPE, NOT MODEL B. By design, the project's actual event-detection
 model (Model B) is a fine-tuned Gemma 3 270M (LoRA) doing traffic-relevance + event
 type + location + date extraction in one pass, trained on a properly sized labeled
 set. This script exists only to get an early, honest read on whether even the

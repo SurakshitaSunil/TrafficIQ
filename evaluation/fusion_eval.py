@@ -1,5 +1,5 @@
 """
-fusion_eval.py — end-to-end evaluation (CLAUDE.md's evaluation plan): predicted vs actual
+fusion_eval.py — end-to-end evaluation (the project's evaluation plan): predicted vs actual
 travel time on route-days with a detected nearby event vs route-days without one, to see
 whether the fusion layer's event adjustment improves on the forecast alone.
 

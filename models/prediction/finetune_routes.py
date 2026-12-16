@@ -3,7 +3,7 @@ finetune_routes.py — Model A fine-tuning on our own route_observations (roadma
 
 Starts from the METR-LA checkpoint written by pretrain_dae.py and fine-tunes it on the
 Google Maps travel times the scraper collects into data/trafficiq.db. METR-LA only gave
-the network a sensible starting point (CLAUDE.md: never India-representative); this is
+the network a sensible starting point (it is never treated as India-representative); this is
 where the Bengaluru signal comes in.
 
 HOW OUR DATA IS MADE TO LOOK LIKE THE PRETRAINING DATA:
